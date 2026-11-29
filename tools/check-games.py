@@ -14,7 +14,7 @@ spec = importlib.util.spec_from_file_location('archive_games', Path(__file__).wi
 extract = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(extract)
 
-for ident, directory, archive in [('bill','!Bill','Bill-original.zip'),('slippertron','!SlippTron','SlippTron-original.zip'),('3dtron','!3DTron','3DTron-original.zip')]:
+for ident, directory, archive in [('bill','!Bill','Bill-original.zip'),('slippertron','!SlippTron','SlippTron-original.zip'),('3dtron','!3DTron','3DTron-original.zip'),('smalltask','!SmallTask','SmallTask-original.zip')]:
     root = ROOT / 'programs' / ident
     exhibit = json.loads((root / 'exhibit.json').read_text())
     files = json.loads((root / 'files.json').read_text())

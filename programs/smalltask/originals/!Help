@@ -1,0 +1,41 @@
+!SmallTask v1.01        ©1994 Thomas Newcomb
+
+This application provides a task window which redirects its
+output to a sprite instead of a text file (as is done in
+!Edit's taskwindow). This means that all VDU commands are
+supported except the following:
+-Mode changes
+-Paged mode is disabled
+The mouse is buffered separately, and it's origin is the same
+as the graphic origin of the window (default: bottom-left) of
+the window.
+
+Clicking SELECT/ ADJUST on the !SmallTask icon on the icon-bar
+will start up a task window.  To bring up the menu, click MENU
+on the title bar of the window (clicking in the window work
+area will buffer the mouse position instead).
+
+The menu is as follows:
+-Info        Program information.
+-Pause       Pauses current task.
+-Save        Saves task's screen as sprite.
+-Kill task   Terminates current task.
+-Show caret  Turns caret on or off.
+-Gain caret  Switches keyboard output to task.
+-New task    Starts up a new task with a *command.
+-Next task   Configures details for next task.
+-Quit        Quits !SmallTask.
+
+Tasks can be started by:
+-The 'New task' menu option
+-Dragging an object onto the icon
+-Clicking on the icon with SELECT/ ADJUST
+
+This program is PUBLIC DOMAIN.
+
+Thomas Newcomb,
+ 37 Crosby Road,
+  Southport,
+   Merseyside,
+    PR8 4TE.
+22th October 1994.

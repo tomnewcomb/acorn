@@ -4,3 +4,4 @@ programs/*/originals/** -text
 programs/3dtron/Game.txt -text whitespace=-blank-at-eol
 programs/bill/*.txt -text whitespace=-blank-at-eol
 programs/slippertron/RunImage.txt -text whitespace=-blank-at-eol
+programs/smalltask/RunImage.txt -text whitespace=-blank-at-eol

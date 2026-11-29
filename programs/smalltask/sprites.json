@@ -1,0 +1,12 @@
+[
+  {
+    "name": "!smalltask",
+    "file": "appSprites-smalltask.png",
+    "width": 34,
+    "height": 17,
+    "mode": 12,
+    "displayWidth": 34,
+    "displayHeight": 34,
+    "original": "!Sprites,ff9"
+  }
+]

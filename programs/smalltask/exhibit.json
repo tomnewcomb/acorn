@@ -1,0 +1,675 @@
+{
+  "sources": [
+    {
+      "label": "!RunImage",
+      "url": "RunImage.txt",
+      "name": "!RunImage,ffb",
+      "lines": 688,
+      "annotations": [
+        {
+          "start": 10,
+          "title": "Startup — buffers and assembled helpers",
+          "paragraphs": [
+            "The program reserves a 2,000-byte Wimp scratch block B%, template-string workspace I%, and a 500-byte menu block M%. OS_Module allocates a separate 1,000-byte RMA workspace V% for the sprite output context. PROC ASS assembles ARM handlers into another RMA block.",
+            "The initial error handler rethrows errors with their BASIC line number. After Wimp initialisation it is replaced by a desktop error box."
+          ]
+        },
+        {
+          "start": 70,
+          "title": "Startup — windows, icon bar and initial settings",
+          "paragraphs": [
+            "Wimp_Initialise requests the RISC OS 2 Wimp interface. Four supplied templates create the Main, Info, Size and Save windows. Template strings share the indirect workspace, advanced by FN LOADTEMP.",
+            "The icon-bar icon uses the original !SmallTask sprite. HIST%=-1 means no child task, PAUSE% and CARET% begin false, and SPR%=0 means no screen-sprite allocation exists yet. PROC NEWSIZE reads the default settings from the Size template."
+          ]
+        },
+        {
+          "start": 190,
+          "title": "Main loop — dispatch Wimp events",
+          "paragraphs": [
+            "The application repeatedly polls the desktop. Null events update the captured screen and mouse; redraw/open/close events manage windows; mouse, key, menu and drag events have dedicated handlers. User messages 17 and 18 share PROC RECEIVE.",
+            "Closing the main window kills the child task, whereas closing another window merely closes that dialogue. This is a desktop utility supervising a TaskWindow child, rather than a game loop."
+          ]
+        },
+        {
+          "start": 340,
+          "title": "PROC NULL — background maintenance",
+          "paragraphs": [
+            "When HIST% is anything other than -1, the parent checks for graphics changes and refreshes the current mouse position. HIST%=-2 is also treated as active during the brief startup handshake."
+          ]
+        },
+        {
+          "start": 365,
+          "title": "PROC TESTMENU — latest pointer position or title-bar menu",
+          "paragraphs": [
+            "Wimp_GetPointerInfo reports the current pointer position, buttons, window and icon. In the main work area (icon -1), the screen coordinates are translated into the child’s graphics coordinates and written to the current mouse-buffer record.",
+            "A type value of 1 marks a non-consuming latest-position record. On other parts of the main window, pressing Menu opens the application menu instead of passing that click to the child. The same coordinate formula appears in PROC BUFFM."
+          ]
+        },
+        {
+          "start": 480,
+          "title": "PROC C — close the application",
+          "paragraphs": [
+            "The routine frees the screen sprite, sprite-context workspace and ARM-code RMA block, kills any child, closes down the Wimp task and ends BASIC.",
+            "The ordering deserves care: PROC KILLCHILD calls filter deregistration using names and addresses from RMA%, after that block has already been freed. The audit records this cleanup hazard without claiming a crash was reproduced."
+          ]
+        },
+        {
+          "start": 560,
+          "title": "PROC REDRAW — plot the screen sprite",
+          "paragraphs": [
+            "For each rectangle in the Wimp redraw sequence, the routine plots TaskScreen as a sprite icon spanning the virtual screen. The y extent is -RY%..0 because the desktop window’s work coordinates run downwards from its top. Wimp_GetRectangle advances through clipping rectangles."
+          ]
+        },
+        {
+          "start": 640,
+          "title": "PROC MOUSE — icon-bar and main-window clicks",
+          "paragraphs": [
+            "Select or Adjust on the icon-bar icon starts an empty task if none exists; otherwise it reopens the main window and gains the caret. Menu on the icon bar opens the utility menu.",
+            "Clicks in the main window are handed to PROC BUFFM, which queues coordinates and buttons for the child rather than moving the desktop pointer into its virtual screen."
+          ]
+        },
+        {
+          "start": 750,
+          "title": "PROC MOUSE — save and size dialogue controls",
+          "paragraphs": [
+            "Dragging the Save dialogue’s file icon starts the normal RISC OS data-save protocol. Its Save button calls PROC SAVEITC with the filename from the icon.",
+            "The Size dialogue dispatches down/up arrows by icon number, applies or cancels changes, or fills the dimensions from the selected mode. Adjust can keep a dialogue open after an action."
+          ]
+        },
+        {
+          "start": 920,
+          "title": "PROC DOWNARROW — decrement a numeric icon",
+          "paragraphs": [
+            "The routine reads the associated numeric icon, subtracts one and clamps it at zero. It writes the result back through PROC SETI. The icon-number offsets come from the supplied Size template."
+          ]
+        },
+        {
+          "start": 980,
+          "title": "PROC UPARROW — increment with field-specific limits",
+          "paragraphs": [
+            "Width and height are capped at 4095, the task slot at 9999, and the mode number at 255. These limits apply to the arrow buttons; direct typing is checked separately, and less completely, in PROC NEWSIZE."
+          ]
+        },
+        {
+          "start": 1090,
+          "title": "PROC KEY — route keyboard input",
+          "paragraphs": [
+            "Ordinary character codes below 256 go to the child through PROC SEND while it is not paused. Other keys are handed back to Wimp_ProcessKey.",
+            "Return in the Save dialogue saves; Return in the Size dialogue applies the next-task settings and closes its menu. No default branch processes keys belonging to other windows."
+          ]
+        },
+        {
+          "start": 1170,
+          "title": "PROC RECEIVE — Wimp and TaskWindow messages",
+          "paragraphs": [
+            "Action 0 quits. DataSaveAck and DataLoad messages support sprite saving and launching dropped objects. PaletteChange (9) forces the main window to redraw.",
+            "TaskWindow messages &808C1, &808C2 and &808C3 respectively trigger output maintenance, establish the child identity, and report child termination. The child’s pixels arrive through intercepted VDU output rather than by rendering the text payload as a text file."
+          ]
+        },
+        {
+          "start": 1290,
+          "title": "FN GETI — read an indirect icon string",
+          "paragraphs": [
+            "Wimp_GetIconState returns the icon’s data block. Its indirect text pointer is at offset 28 within that returned icon structure, B%+328 in this call. BASIC’s $ operator reads the string at that address."
+          ]
+        },
+        {
+          "start": 1330,
+          "title": "FN LOADTEMP — load a window and advance string storage",
+          "paragraphs": [
+            "Wimp_LoadTemplate fills the shared window-definition block and copies indirect strings into I2%..I%+IL%. The returned I2% becomes the start of the next template’s string storage. Wimp_CreateWindow returns the new window handle."
+          ]
+        },
+        {
+          "start": 1380,
+          "title": "PROC TASK — choose dimensions and allocate a sprite",
+          "paragraphs": [
+            "Starting another child first offers to kill the existing one. Desired dimensions, mode and task slot come from RLX%, RLY%, RLM% and RLS%.",
+            "OS_ReadModeVariable supplies pixel scaling, bits per pixel and maximum colour number. These values convert the requested graphics units into sprite pixels and determine a word-aligned allocation size. The main window extent matches the requested graphics area. An XOS_Module failure becomes a readable RMA-memory error."
+          ]
+        },
+        {
+          "start": 1480,
+          "title": "PROC TASK — create TaskScreen and its initial palette",
+          "paragraphs": [
+            "The screen sprite is created inside its own sprite area. The Palette option is disabled for modes whose reported maximum colour is 63. Supported small palettes are filled with the standard black/red/yellow/white or black/white defaults; 16-colour modes repeat an eight-colour sequence.",
+            "Changed-box tracking, palette-change tracking, VDU parameter state and reentrancy state are reset. HSPR and HV pass the sprite and context addresses into the assembled handlers."
+          ]
+        },
+        {
+          "start": 1650,
+          "title": "PROC TASK — launch and prepare the child handshake",
+          "paragraphs": [
+            "Wimptask starts TaskWindow with a requested slot, parent task handle and control/message options. The graphical origin is reset to zero.",
+            "A temporary global Alias$StartUpSMT clears itself, clears the child’s screen, and executes the requested command. PROC STARTUPFT resets the mouse buffer. HIST%=-2 marks a launched child whose real Wimp handle has not yet arrived. The main window opens, redraws and receives the caret."
+          ]
+        },
+        {
+          "start": 1760,
+          "title": "FN CHECK — confirm replacement of an active task",
+          "paragraphs": [
+            "An error-box-style question asks whether to kill the old SmallTask child. Accepting calls PROC KILLCHILD and returns FALSE so PROC TASK can continue; cancelling returns TRUE and aborts the new launch."
+          ]
+        },
+        {
+          "start": 1800,
+          "title": "PROC UPDATECHANGE — translate dirty pixels to window coordinates",
+          "paragraphs": [
+            "CHANGEDBX contains the child’s changed-pixel rectangle. Special first-coordinate values -20 and &7FFFFFFF mean no ordinary dirty rectangle is available. A palette change instead requests a broad refresh because the pixels’ appearance can change without their bit patterns changing.",
+            "Pixel coordinates are scaled into graphics units, with the y origin shifted by -RY%. Temporarily redirecting output to the sprite lets POS and VPOS report its text cursor; the routine stores these as OPOS% and OVPOS%."
+          ]
+        },
+        {
+          "start": 1860,
+          "title": "PROC UPDATECHANGE — caret and clipped desktop updates",
+          "paragraphs": [
+            "If the optional caret is enabled and belongs to the main window, its desktop position follows the virtual screen’s text cursor. Wimp_UpdateWindow and Wimp_GetRectangle redraw only the affected desktop rectangles.",
+            "Each rectangle plots the complete TaskScreen icon under the Wimp clip. The changed-box sentinel is then reset so the child’s next filter entry can restart tracking."
+          ]
+        },
+        {
+          "start": 2010,
+          "title": "PROC SEND — send a character string to TaskWindow",
+          "paragraphs": [
+            "A 256-byte Wimp message with action &808C0 carries the input length at offset 20 and the string at offset 24. The destination is HIST%, the child’s task handle. This is used for individual keyboard characters and the startup alias command."
+          ]
+        },
+        {
+          "start": 2060,
+          "title": "PROC EGO — finish the child identity handshake",
+          "paragraphs": [
+            "The message sender at B%!4 becomes HIST%. The parent registers its filters for that child and sends StartUpSMT followed by Return. This is the point where the provisional -2 state becomes a real task handle.",
+            "The source does not check whether the sender was the expected pending child before accepting this message."
+          ]
+        },
+        {
+          "start": 2110,
+          "title": "PROC CHILDDYING — detach and free the virtual screen",
+          "paragraphs": [
+            "Messages from a sender other than HIST% are ignored. For the current child, filters are deregistered, the main window closes, HIST% returns to -1 and pause is cleared. The screen sprite is freed and SPR% reset to zero."
+          ]
+        },
+        {
+          "start": 2190,
+          "title": "PROC KILLCHILD — request termination and clean up locally",
+          "paragraphs": [
+            "TaskWindow receives action &808C4, then the parent calls PROC CHILDDYING immediately by setting the sender field to HIST%. It does not wait for a later child-death notification.",
+            "A genuine later notification from that old child will fail the identity test after HIST% changes. The startup state HIST%=-2 is not separately excluded from this path."
+          ]
+        },
+        {
+          "start": 2240,
+          "title": "PROC MAKEMENU — build task and utility menus",
+          "paragraphs": [
+            "The first menu is an indirect writable New task command field. A second menu holds Info, Pause, Save, Kill task, Show caret, Gain caret, New task, Next task and Quit.",
+            "Tick states come from PAUSE% and CARET%; actions requiring a child are shaded when HIST%=-1. Gain caret is shaded according to the main window’s current state. The Next task settings are copied back into the Size dialogue before the menu opens."
+          ]
+        },
+        {
+          "start": 2460,
+          "title": "PROC SETTOSCREENSIZE — use the selected mode’s dimensions",
+          "paragraphs": [
+            "The chosen mode is validated, then its pixel limits and x/y eigen factors are read. Adding one to the pixel limit gives a count; shifting converts that count into graphics units. The results populate the width and height icons."
+          ]
+        },
+        {
+          "start": 2540,
+          "title": "PROC NEWSIZE — apply settings for the next task",
+          "paragraphs": [
+            "The routine rejects dimensions above 4095 and invalid mode numbers. Height is rounded down to a multiple of four; width to a multiple of two. The mode and requested task-slot size are stored alongside them.",
+            "These settings affect the next task, not an already-created sprite. Zero dimensions and a zero task slot are not explicitly rejected here."
+          ]
+        },
+        {
+          "start": 2600,
+          "title": "PROC MENUSELECT — decode a selected menu action",
+          "paragraphs": [
+            "Wimp_DecodeMenu turns the selection path into text. The routine opens information/save/size windows, pauses or kills a child, changes caret visibility, gains the caret, or quits.",
+            "An entry beginning New task. starts the typed command from I2%+1. Adjust selection can reopen the menu after an action. Menu descriptions are the same operations documented in the original help file."
+          ]
+        },
+        {
+          "start": 2790,
+          "title": "PROC PAUSE — suspend child execution and detach hooks",
+          "paragraphs": [
+            "The parent sends TaskWindow action &808C6 to suspend, or &808C7 to resume. It toggles PAUSE% and correspondingly removes or registers the child’s pre/post filters.",
+            "These hooks select sprite output and claim VDU/mouse vectors around the child’s execution, so their lifetime follows the running task."
+          ]
+        },
+        {
+          "start": 2860,
+          "title": "FN NULL — read a NUL-terminated string through SYS",
+          "paragraphs": [
+            "OS_ReadEscapeState leaves the supplied pointer in R0. Assigning that returned register to a BASIC string variable reads a NUL-terminated string. This is a compact bridge from Wimp filename buffers to BASIC strings; it does not mean that filenames are escape-state data."
+          ]
+        },
+        {
+          "start": 2900,
+          "title": "PROC SAVEDRAG — prepare the drag outline",
+          "paragraphs": [
+            "The mouse position and initiating buttons are remembered. Window and icon bounds locate the Save sprite, and VDU mode variables supply the desktop’s screen bounds.",
+            "Wimp_DragBox starts a user drag constrained to the calculated rectangle. The later drag-finished event begins a DataSave transfer."
+          ]
+        },
+        {
+          "start": 3010,
+          "title": "PROC DRAGFINISHED — offer a sprite file",
+          "paragraphs": [
+            "The pointer’s destination window and icon are copied into a DataSave message. File type &FF9 identifies a sprite file; the proposed filename is stripped to its final component.",
+            "The 256-byte message is sent to the window/icon under the pointer. Saving is deferred until the receiver replies with DataSaveAck and a full pathname."
+          ]
+        },
+        {
+          "start": 3130,
+          "title": "PROC SAVEIT — save the sprite area",
+          "paragraphs": [
+            "If a child is considered active, OS_SpriteOp saves the screen’s sprite area to the supplied filename. Select/Return normally closes the Save menu; Adjust can leave it open.",
+            "The test accepts HIST%=-2 during startup as well as a real child, because it only excludes -1."
+          ]
+        },
+        {
+          "start": 3180,
+          "title": "PROC DATASAVEACK — respond to a save destination",
+          "paragraphs": [
+            "The receiver’s reply supplies the full save pathname. The parent changes the message to DataLoad, acknowledges the reference and sends it onward, then updates the filename icon where appropriate and calls PROC SAVEIT.",
+            "The notification is sent before the actual file write. In particular, a later save error can leave a receiver with a DataLoad message for a file that was never successfully saved."
+          ]
+        },
+        {
+          "start": 3240,
+          "title": "FN GNAME — obtain the Save filename",
+          "paragraphs": [
+            "The Save window’s filename icon is read with Wimp_GetIconState, then FN NULL reads its NUL-terminated indirect string."
+          ]
+        },
+        {
+          "start": 3280,
+          "title": "PROC SAVEITC — require a destination for direct saves",
+          "paragraphs": [
+            "A direct save needs a name containing . or :, which indicates a path rather than a simple leaf name. Otherwise the user is instructed to drag the icon into a directory viewer. This check does not apply to the full path supplied by DataSaveAck."
+          ]
+        },
+        {
+          "start": 3330,
+          "title": "PROC SETI — replace an indirect icon’s text",
+          "paragraphs": [
+            "The routine looks up the icon’s indirect text buffer, overwrites its string and calls Wimp_SetIconState with zero clear/toggle masks. That requests a visible icon update without changing its flags."
+          ]
+        },
+        {
+          "start": 3390,
+          "title": "PROC GAINCARET — show or hide the child caret",
+          "paragraphs": [
+            "When CARET% is true, the desktop caret is placed at the stored virtual-screen text position with a height derived from the mode’s y scale. Otherwise the caret is placed outside the work area with the invisible-caret flag.",
+            "Keyboard routing still belongs to the main window; hiding the visible caret does not prevent keyboard input being sent to the child."
+          ]
+        },
+        {
+          "start": 3430,
+          "title": "PROC ASS — allocate code and perform two assembler passes",
+          "paragraphs": [
+            "A 1,500-byte RMA block holds the ARM filter/vector handlers and their data. OPT 0 and OPT 2 perform the two assembly passes, allowing forward references to labels.",
+            "These are classic 26-bit ARM routines. MOVS PC,R14 and load-multiple returns ending in ^ restore the saved processor flags as well as the return address; their stack conventions must be read in the context of OS vectors."
+          ]
+        },
+        {
+          "start": 3480,
+          "title": "FTENTRY — redirect output while the child runs",
+          "paragraphs": [
+            "The child’s post-filter selects TaskScreen as the output sprite and claims MouseV, ByteV and WordV. CLAIMWC also installs the WrchV handler. These claims exist only while the child is executing between Wimp polls.",
+            "The routine uses CHANGEDBX’s sentinel state to enable or reset changed-pixel tracking, then returns to the child. HSPR is the sprite-area pointer, HSPRNAME is TaskScreen and HV is the sprite-output context workspace."
+          ]
+        },
+        {
+          "start": 3760,
+          "title": "FTENTRY data — screen and context pointers",
+          "paragraphs": [
+            "HSPR and HV are patched by PROC TASK for each new child. HSPRNAME is the NUL-terminated sprite name. ALIGN ensures the following words are correctly aligned."
+          ]
+        },
+        {
+          "start": 3810,
+          "title": "FTOSWORD — selectively intercept pointer-related OS_Word calls",
+          "paragraphs": [
+            "OS_Word calls other than 21 are passed down the vector chain. For operation 21, suboperations 4 and 6 are also passed on; other suboperations are claimed without continuing. This prevents unsupported child pointer operations from affecting the desktop pointer.",
+            "The apparently uneven pop is intentional OS-vector mechanics: R14 points to the next claimant and the OS return is already on the stack. Popping {R2,PC} continues through the saved R14 link; popping {R2,R14,PC} restores the link and consumes the OS return, claiming the call. It is not by itself evidence of stack corruption."
+          ]
+        },
+        {
+          "start": 3900,
+          "title": "FTOSBYTE — suppress pointer selection through OS_Byte 106",
+          "paragraphs": [
+            "Other OS_Byte reasons continue via R14. Reason 106 is claimed by returning through the OS return address already on the vector stack, so the child cannot change the real desktop pointer shape through this call."
+          ]
+        },
+        {
+          "start": 3940,
+          "title": "CHANGEDBX — stored changed-pixel rectangle",
+          "paragraphs": [
+            "Four words hold the rectangle copied by FTEXIT. The initial first word is -20, a sentinel consumed by filter-entry and desktop-update logic. It is data, not a code address."
+          ]
+        },
+        {
+          "start": 3980,
+          "title": "FTEXIT — restore desktop output before a child poll",
+          "paragraphs": [
+            "The child’s pre-filter reads the current changed-pixel rectangle, copies its four coordinates to CHANGEDBX, and restores ordinary screen output.",
+            "WordV, ByteV, MouseV and WrchV claims are then released. This is the other half of FTENTRY: the child uses a private graphics screen, while the parent and other desktop tasks use the normal output context."
+          ]
+        },
+        {
+          "start": 4240,
+          "title": "CLAIMWC — install the character-output vector",
+          "paragraphs": [
+            "OS_Claim registers FTOSWRTEC on vector 3, WrchV. Its workspace value is zero; state instead lives beside the assembled code in RMA."
+          ]
+        },
+        {
+          "start": 4300,
+          "title": "RELEASEWC — remove the character-output vector",
+          "paragraphs": [
+            "OS_Release removes the same WrchV handler and workspace pair. Keeping this separate allows FTENTRY and FTEXIT to share the operation without duplicating it."
+          ]
+        },
+        {
+          "start": 4370,
+          "title": "FTOSWRTEC — guard recursion and continue a VDU sequence",
+          "paragraphs": [
+            "Writing a character can invoke lower-level output that re-enters WrchV. REENTRANT detects that situation and passes the nested call down the vector chain.",
+            "For an active VDU sequence, STATUS counts the remaining intercepted parameter bytes. Palette sequences go through PALCHANGE; graphics-origin bytes go through RIGBIT. LOOPBACK stores the new state, clears the reentrancy guard and claims the original output call."
+          ]
+        },
+        {
+          "start": 4600,
+          "title": "NEWCHAR — recognise control bytes outside another VDU command",
+          "paragraphs": [
+            "OS_Byte 218 checks whether the normal VDU driver is waiting for command parameters; those bytes are forwarded rather than mistaken for new commands.",
+            "VDU 29 begins graphics-origin capture. VDU 14, paged mode, is suppressed. VDU 20 restores default colours through DFCOLOURS. VDU 19 starts a five-byte palette sequence. VDU 22 is replaced with text mode, restored windows/colours and clear-screen output, while its requested mode byte is consumed. Ordinary characters pass to OS_WriteC."
+          ]
+        },
+        {
+          "start": 4900,
+          "title": "RIGBIT — collect a signed graphics origin",
+          "paragraphs": [
+            "Four VDU 29 bytes represent x low/high and y low/high. The handler stores them in two four-byte temporary words, leaving room for sign extension. High-byte positions call CHECKNEG.",
+            "After the final byte, TMPORIG and TMPORIG+4 become GRAPHORIG. This is later subtracted from buffered mouse coordinates so a child’s MOUSE coordinates follow its graphics origin."
+          ]
+        },
+        {
+          "start": 5070,
+          "title": "CHECKNEG — sign-extend a 16-bit coordinate",
+          "paragraphs": [
+            "Bit 7 of the high byte supplies the coordinate’s sign. The two upper bytes of the temporary 32-bit word become &FF for a negative value or zero for a nonnegative value."
+          ]
+        },
+        {
+          "start": 5130,
+          "title": "VDU state — status, recursion and graphics origin",
+          "paragraphs": [
+            "STATUS is the intercepted VDU sequence state; REENTRANT prevents recursive character interception. GRAPHORIG contains the active signed x/y origin and TMPORIG holds a new one until all four bytes have arrived."
+          ]
+        },
+        {
+          "start": 5200,
+          "title": "FTOSMOUSE — return the next virtual mouse reading",
+          "paragraphs": [
+            "FTPBUFF points to the current 16-byte record. Type 0 is consumed by advancing the pointer; type 1 remains available as the most recent live position. The returned x, y and button values come from the current record.",
+            "GRAPHORIG is subtracted so the mouse uses the same origin as the child’s graphics. The routine claims MouseV rather than reading or repositioning the physical desktop pointer."
+          ],
+          "fields": [
+            [
+              "+0",
+              "Record type: 0 queued click; 1 latest pointer position."
+            ],
+            [
+              "+4",
+              "Virtual-screen x coordinate before the graphics-origin adjustment."
+            ],
+            [
+              "+8",
+              "Virtual-screen y coordinate before the graphics-origin adjustment."
+            ],
+            [
+              "+12",
+              "Button bit mask captured by Wimp_GetPointerInfo or the mouse event."
+            ]
+          ]
+        },
+        {
+          "start": 5350,
+          "title": "FTMOVEON — advance the mouse-buffer reader",
+          "paragraphs": [
+            "Each record is 16 bytes. Advancing beyond FTBUFF+128 wraps to FTBUFF, so the storage contains eight records. FTPBUFF is updated, but R2 still addresses the record being returned by the current mouse call."
+          ]
+        },
+        {
+          "start": 5420,
+          "title": "Mouse data — eight records and a filter name",
+          "paragraphs": [
+            "FTPBUFF initially points to FTBUFF. The 128-byte block is zero-filled at assembly time, and FTNAME is the NUL-terminated name used by the filter manager. PROC STARTUPFT prepares the first non-consuming record for a new task."
+          ]
+        },
+        {
+          "start": 5460,
+          "title": "DFCOLOURS — restore the sprite’s default palette",
+          "paragraphs": [
+            "If the sprite has no explicit palette, this routine returns immediately. Otherwise it marks CHANGEDP and points to the first palette entry at sprite-area offset 60.",
+            "The intended smaller-palette branches BPP1 and BPP2 are present, but MAXCOL is loaded into R2 and immediately overwritten, with no comparison before BLT and BEQ. For a nonzero PAL flag the path therefore continues to the 16-entry loop. The bug audit explains why that can overwrite image bytes in one- and two-bit sprites."
+          ]
+        },
+        {
+          "start": 5580,
+          "title": "MORECOLS — write sixteen default palette entries",
+          "paragraphs": [
+            "R3 is a byte offset into the eight RGB triplets in DFPAL. The loop invokes SETTHISCL for offsets 0,3,...,45, giving sixteen logical colours. SETTHISCL repeats the eight-entry sequence for the second half."
+          ]
+        },
+        {
+          "start": 5640,
+          "title": "SETTHISCL — write one double-word palette entry",
+          "paragraphs": [
+            "An offset of 24 or more wraps back to the eight-colour table. Each RGB triplet is written twice, along with the low palette byte, producing the two words used by one sprite palette entry. R1 then advances by eight bytes."
+          ]
+        },
+        {
+          "start": 5820,
+          "title": "BPP1 — intended black-and-white default palette",
+          "paragraphs": [
+            "This branch writes entries from DFPAL offsets 0 and 21: black and white. It is the intended two-entry path for a one-bit sprite, but the missing selector comparison in DFCOLOURS prevents normal selection of it."
+          ]
+        },
+        {
+          "start": 5880,
+          "title": "BPP2 — intended four-colour default palette",
+          "paragraphs": [
+            "This branch selects table offsets 0,3,9 and 21: black, red, yellow and white. It is the intended four-entry path for a two-bit sprite, subject to the same selector problem."
+          ]
+        },
+        {
+          "start": 5980,
+          "title": "PALCHANGE — collect and apply VDU 19 palette parameters",
+          "paragraphs": [
+            "The five VDU 19 bytes are stored in PALSOFAR. Only after the fifth byte does the routine apply the change; unsupported physical-colour values above 17 are ignored.",
+            "For physical colours below 16, the implementation selects one of its eight default RGB colours. Values 16 and 17 instead use the supplied RGB bytes. The logical palette index is masked with MAXCOL, the corresponding sprite entry is changed, and CHANGEDP requests a redraw. This implements the utility’s own screen palette without globally changing the desktop palette."
+          ]
+        },
+        {
+          "start": 6390,
+          "title": "Palette data and assembler completion",
+          "paragraphs": [
+            "PALSOFAR reserves five parameter bytes. MAXCOL, PAL and CHANGEDP are individual state bytes. DFPAL is followed by a BASIC loop that writes eight RGB triplets into the assembled block, multiplying DATA bits by 255.",
+            "The original listing then contains an unlabelled mouse-record assignment after ENDPROC. The application’s main loop never falls through to it; the same calculation is used in PROC TESTMENU and PROC BUFFM."
+          ]
+        },
+        {
+          "start": 6540,
+          "title": "PROC BUFFM — queue a mouse click",
+          "paragraphs": [
+            "Before appending, the writer checks that advancing by one record would not meet FTPBUFF, the reader. The two arithmetic comparisons express that test both before and across the end of the ring.",
+            "The current record becomes a type-0 click with translated coordinates and buttons. WB% advances by 16 and wraps at FTBUFF+128. The new writer slot is not immediately initialised as a type-1 latest-position record; PROC TESTMENU normally refreshes it on a subsequent poll."
+          ]
+        },
+        {
+          "start": 6630,
+          "title": "PROC STARTFT — attach filters to one child",
+          "paragraphs": [
+            "The pre-filter FTEXIT restores desktop output before the child polls. The post-filter FTENTRY reinstates private sprite output after a poll. Both registrations use the child handle HIST%, so the parent itself remains a normal desktop task."
+          ]
+        },
+        {
+          "start": 6680,
+          "title": "PROC FINISHFT — detach the child filters",
+          "paragraphs": [
+            "The filter name, routine addresses, workspace and child handle must match the original registrations. This is called when pausing, killing or receiving the death notification of a child."
+          ]
+        },
+        {
+          "start": 6730,
+          "title": "PROC STARTUPFT — initialise the mouse reader and writer",
+          "paragraphs": [
+            "Reader FTPBUFF and writer WB% both begin at FTBUFF. Only the first record is explicitly set to type 1 with position (512,640) and zero buttons. The other seven records are not cleared here; initially they are the assembly-time zeros, and on later children they can contain old records."
+          ]
+        },
+        {
+          "start": 6770,
+          "title": "PROC DATALOAD — acknowledge and run a dropped object",
+          "paragraphs": [
+            "The incoming DataLoad receives a DataLoadAck action 4 using its message reference. The dropped pathname is converted from a NUL-terminated string and prefixed with Run, then handed to PROC TASK.",
+            "This allows the icon-bar drop described in the help file to start a graphical task. The acknowledgement precedes task creation, so it acknowledges receipt of the drop rather than proving the child has successfully started."
+          ]
+        }
+      ]
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "serious",
+      "title": "Quit frees filter data before deregistering the child filters",
+      "lines": "480–540, 2190–2220, 6680–6710",
+      "confidence": "Confirmed cleanup order; resulting crash has not been reproduced",
+      "paragraphs": [
+        "When a child is active, pROC C frees SPR%, V% and RMA% before calling PROC KILLCHILD. That calls PROC CHILDDYING and PROC FINISHFT, which still pass FTNAME, FTEXIT and FTENTRY addresses from the freed RMA% block to the filter manager.",
+        "The filter registrations and their name therefore outlive the storage they reference, at least briefly. If the freed contents remain intact, shutdown may appear to work; the source does not guarantee that. Deregistering the child filters before freeing their code, name and sprite/context storage would avoid this use-after-free ordering. This is a lifecycle hazard, not a claim that normal shutdown was observed crashing."
+      ]
+    },
+    {
+      "severity": "logical",
+      "title": "Default-colour reset always takes the sixteen-entry palette path",
+      "lines": "5460–5620, especially 5530–5560",
+      "confidence": "Confirmed reduced ARM branch trace for MAXCOL 1, 3 and 15",
+      "paragraphs": [
+        "DFCOLOURS loads MAXCOL into R2, immediately overwrites R2 with zero, and branches with BLT and BEQ without a comparison of the colour count. The earlier TEQ tests the nonzero PAL flag, so the one-bit and two-bit branches are not selected. The code writes sixteen palette entries even when the sprite has only two or four.",
+        "For those small-palette modes, the excess entries overwrite the beginning of the sprite image. This is corruption inside the allocated sprite area; the reduced analysis does not establish an overwrite beyond the RMA allocation. The normal MODE 12, sixteen-colour case uses the correct number of entries, and the fault requires an explicit palette to be enabled."
+      ]
+    },
+    {
+      "severity": "logical",
+      "title": "A queued mouse click leaves the new live-position record uninitialised",
+      "lines": "5200–5430, 6540–6600, 6730–6750",
+      "confidence": "Confirmed producer/consumer trace; depends on mouse-call scheduling",
+      "paragraphs": [
+        "PROC BUFFM publishes a type-0 click and advances WB%, but does not initialise the new writer slot as type 1. PROC STARTUPFT only prepares the first record; the remaining records are zero-filled initially or contain records from an earlier child. PROC TESTMENU normally repairs the current slot on a later parent poll.",
+        "If the child makes two MOUSE calls before that maintenance, the first consumes the click and the second can consume the zero or stale record after it. A reduced trace from a fresh buffer returns the real click, then (0,0,0), and advances the reader past the writer. Initialising the next slot immediately with a non-consuming latest-position record would close that gap."
+      ]
+    },
+    {
+      "severity": "logical",
+      "title": "The virtual mouse handler does not return a valid button-change timestamp",
+      "lines": "5200–5340",
+      "confidence": "Confirmed register flow against the documented OS_Mouse interface",
+      "paragraphs": [
+        "OS_Mouse returns the time of the last button-state change in R3. FTOSMOUSE calls OS_ReadMonotonicTime and briefly copies the result to R3, but then uses R3 for graphics-origin arithmetic and restores the caller’s original R3 at its final stack pop.",
+        "The child receives coordinates and buttons, but its returned timestamp is the caller’s old register value. Ordinary BBC BASIC MOUSE statements use the first three results, so this can remain invisible; software calling OS_Mouse directly and relying on its timestamp is less compatible. The current-time call is also unnecessary as implemented, and the buffer does not store the real event time."
+      ]
+    },
+    {
+      "severity": "logical",
+      "title": "Pending child startup is treated as a usable task handle",
+      "lines": "160, 1650–1690, 2010–2030, 2190–2220, 2330–2350, 2790–2830",
+      "confidence": "Confirmed state tests; triggering interaction depends on event ordering",
+      "paragraphs": [
+        "HIST%=-1 means no child, while -2 means TaskWindow has launched but its identity message has not arrived. Menu shading and several operations only exclude -1. During that pending state, Pause, Kill task, keyboard input or closing the window can try to send Wimp messages to -2, and kill cleanup can try to deregister filters that have not yet been registered.",
+        "The normal identity message replaces -2 with a real handle quickly. Nevertheless, the code has no separate ready-state guard for these actions, so an interaction or shutdown in that interval can take an invalid-handle path. This has not been reproduced in a running desktop session."
+      ]
+    },
+    {
+      "severity": "logical",
+      "title": "Save completion is announced before the sprite is written",
+      "lines": "3180–3220",
+      "confidence": "Confirmed call ordering; most successful saves will appear normal",
+      "paragraphs": [
+        "PROC DATASAVEACK sends the DataLoad notification before calling PROC SAVEIT to write the sprite. Under cooperative desktop scheduling, a successful write may finish before the receiver runs, hiding the order.",
+        "If OS_SpriteOp raises a file-write error, however, the receiver has already been sent the message advertising the file. Writing successfully before sending that notification would avoid announcing a failed transfer."
+      ]
+    },
+    {
+      "severity": "logical",
+      "title": "Zero dimensions and task-slot sizes can reach task creation",
+      "lines": "920–1060, 2540–2580, 1380–1500",
+      "confidence": "Confirmed missing lower-bound checks; later OS calls may reject the settings",
+      "paragraphs": [
+        "The arrow controls can reach zero. PROC NEWSIZE checks the upper dimension limit and mode validity, but does not require positive dimensions or a positive task slot. Rounding also turns a typed width of 1 or height below 4 into zero.",
+        "The values are then used for sprite creation and the TaskWindow command. OS calls may report an error rather than accepting the configuration, but this produces a late creation failure instead of a clear settings validation message. This is not evidence of a native buffer overflow."
+      ]
+    },
+    {
+      "severity": "redundancy",
+      "title": "Repeated mouse assignments and an unreachable leftover statement",
+      "lines": "720, 6520, 6560–6580",
+      "confidence": "Confirmed repeated and unreachable source operations",
+      "paragraphs": [
+        "PROC MOUSE fetches the main window state before calling PROC BUFFM, which fetches it again when it queues the click. PROC BUFFM also writes WB%!0=0 twice consecutively.",
+        "Line 6520 repeats the mouse-record calculation outside any procedure, after PROC ASS has already returned with ENDPROC. The main program remains inside its endless Wimp polling loop, and no branch targets that statement. These are cleanup opportunities rather than observed functional failures."
+      ]
+    },
+    {
+      "severity": "design caveat",
+      "title": "Mode changes and paged mode are deliberately unsupported",
+      "lines": "4730–4870; original !Help",
+      "confidence": "Explicitly documented behaviour, not a discovered bug",
+      "paragraphs": [
+        "The supplied help says the graphical task window supports VDU output except mode changes, and disables paged mode. The character hook intentionally swallows VDU 14 and substitutes a clear/reset sequence for VDU 22 while consuming its mode argument.",
+        "These differences from a full independent screen are part of the utility’s stated design. They should not be counted as accidental failures simply because a child program requests those operations."
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "!Help",
+      "bytes": 1302,
+      "date": "1994-10-22"
+    },
+    {
+      "name": "!Run,feb",
+      "bytes": 74,
+      "date": "1993-11-13"
+    },
+    {
+      "name": "!RunImage,ffb",
+      "bytes": 20383,
+      "date": "1994-10-22"
+    },
+    {
+      "name": "!Sprites,ff9",
+      "bytes": 396,
+      "date": "1993-11-18"
+    },
+    {
+      "name": "Templates,fec",
+      "bytes": 1684,
+      "date": "1994-10-22"
+    }
+  ],
+  "sprites": [
+    {
+      "name": "!smalltask",
+      "file": "appSprites-smalltask.png",
+      "width": 34,
+      "height": 17,
+      "mode": 12,
+      "displayWidth": 34,
+      "displayHeight": 34,
+      "original": "!Sprites,ff9"
+    }
+  ]
+}

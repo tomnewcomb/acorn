@@ -76,3 +76,11 @@
 .game-exhibit .bug-category h3{font-size:1.5rem}.game-exhibit .bug-finding .eyebrow{font-size:.75rem}
 .game-exhibit .audio-downloads a{font-size:.875rem;color:var(--green);text-decoration:underline;text-underline-offset:4px}
 @media(max-width:560px){.game-exhibit .annotation-tools label,.game-exhibit .annotation-tools select{max-width:100%;min-width:0}.game-exhibit .annotation-tools{min-width:0}.game-exhibit .bug-finding .eyebrow{display:block}.game-exhibit .eyebrow:before{flex-shrink:0}}
+
+/* SmallTask is a desktop utility; its diagrams share the archive exhibit styles. */
+.game-exhibit[data-game="smalltask"] .game-brand-art img{width:136px;height:136px;margin:1rem auto;image-rendering:pixelated}
+.feature-art img[src*="/smalltask/"]{width:200px;height:200px;padding:32px;max-width:100%}
+.smalltask-templates img{width:100%;height:auto;max-height:300px;image-rendering:auto}
+.smalltask-templates figure>a{min-height:160px}
+.smalltask-queue{padding-left:1.5rem;color:var(--muted);font:.875rem/1.8 var(--mono);min-height:2rem}
+.game-exhibit[data-game="smalltask"] .check-label{align-items:center}
