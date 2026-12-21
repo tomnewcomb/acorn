@@ -84,3 +84,38 @@
 .smalltask-templates figure>a{min-height:160px}
 .smalltask-queue{padding-left:1.5rem;color:var(--muted);font:.875rem/1.8 var(--mono);min-height:2rem}
 .game-exhibit[data-game="smalltask"] .check-label{align-items:center}
+
+/* Halls of the Things */
+.ht-play{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;justify-items:center;background:#0d110f;padding:12px;border:1px solid var(--line);border-radius:12px;max-width:940px;margin:auto;user-select:none;-webkit-user-select:none}
+.ht-play button{background:#252e28;color:var(--ink);border:1px solid #485449;border-radius:9px;min-height:44px;padding:0 4px;font:bold 13px Arial;cursor:pointer;touch-action:manipulation}
+.ht-menu,.ht-screen{grid-column:1/-1;width:100%}
+.ht-menu{display:flex;gap:6px;justify-content:center}
+.ht-menu button{flex:1;max-width:145px}
+.ht-menu button:first-child,.ht-play button:active{background:var(--green);color:#101710}
+.ht-screen{position:relative;max-width:640px;background:black}
+.ht-screen canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.ht-screen div:not(:empty){position:absolute;inset:40% 0 auto;text-align:center;background:#121912ed;color:#d6ffa7;padding:10px;font:bold 14px var(--mono)}
+.ht-pad,.ht-actions{display:grid;gap:4px;width:100%;max-width:176px;touch-action:none}
+.ht-actions{grid-template-columns:1fr 1fr}
+.ht-actions button:last-child{grid-column:span 2}
+.ht-pad{display:block;aspect-ratio:1;cursor:grab;border-radius:50%;-webkit-touch-callout:none}
+.ht-pad:active{cursor:grabbing}
+.ht-pad *{pointer-events:none}
+.ht-play [data-act] svg{pointer-events:none;vertical-align:middle}
+.ht-play [data-act]{touch-action:none;-webkit-touch-callout:none}
+.ht-actions button:nth-child(1){color:#86e5ff}
+.ht-actions button:nth-child(2){color:#ffad7e}
+.ht-lock{overflow:hidden}
+.ht-play.expanded{position:fixed;inset:0;z-index:10000;width:100%;height:100dvh;max-width:none;border:0;border-radius:0;align-content:center;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));overflow:auto}
+.ht-play.expanded .ht-screen{max-width:min(640px,calc((100dvh - 295px)*1.538))}
+@media(min-width:960px),(orientation:landscape) and (min-width:540px){
+ .ht-play{grid-template-columns:minmax(140px,18%) 1fr minmax(142px,18%);gap:6px;padding:7px}
+ .ht-pad{grid-area:2/1}
+ .ht-screen{grid-area:2/2}
+ .ht-actions{grid-area:2/3}
+ .ht-play.expanded .ht-screen{max-width:min(1100px,calc((100dvh - 78px)*1.538))}
+}
+@media(max-width:420px){
+ .ht-play{padding:5px;gap:6px}
+ .ht-play button{font-size:12px}
+}

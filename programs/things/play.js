@@ -1,0 +1,359 @@
+const ThingsPlay = (() => {
+  const random = n => Math.floor(Math.random()*n);
+  const dirs = [[0,-1],[1,0],[0,1],[-1,0]];
+  const index = (x,y) => y*256+x;
+  const distance = (a,b) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+
+  // PROCmaze and PROCcreatemap. Each cell owns its north and west walls.
+  function level(){
+    const map = new Uint8Array(257*256), doors = new Map();
+    const wall = (x,y) => map[index(x,y)] = y%8 ? 17 : 16;
+    for(let y=0;y<=256;y++) for(let x=0;x<256;x++)
+      if(y===0 || y===256 || x===255 || (x<=240 && (!(x%8)||!(y%8)))) wall(x,y);
+    const seen = new Set();
+    function carve(x,y){
+      seen.add(index(x,y));
+      const start=random(4);
+      for(let i=0;i<4;i++){
+        const [dx,dy]=dirs[(start-i+4)%4], a=x+dx,b=y+dy;
+        if(a<0||a>=30||b<0||b>=32||seen.has(index(a,b))) continue;
+        for(let k=1;k<8;k++) map[index(Math.max(x,a)*8+(dy?k:0),Math.max(y,b)*8+(dx?k:0))]=0;
+        carve(a,b);
+      }
+    }
+    carve(15,15);
+    function door(x,y,step){
+      const base=index(x*8,y*8), cells=[];
+      map[base+step]=step===1?29:28;
+      map[base+7*step]=step===1?27:26;
+      for(let i=2;i<=6;i++){
+        const pos=base+i*step;
+        cells.push(pos);
+        doors.set(pos,cells);
+        map[pos]=step===1?32:33;
+      }
+    }
+    for(let i=0;i<100;i++){
+      door(random(30),1+random(31),1);
+      door(1+random(29),random(32),256);
+    }
+    door(30,31,256);
+    for(let y=250;y<=254;y++) map[index(240,y)]=8;
+    const corners=[0,29,26,20,27,16,21,25,28,19,17,24,18,23,22,30];
+    for(let y=0;y<=256;y+=8) for(let x=0;x<=240;x+=8){
+      const p=index(x,y);
+      map[p]=corners[(x&&map[p-1]?1:0)+(map[p+256]?2:0)+(map[p+1]?4:0)+(map[p-256]?8:0)];
+    }
+    map[255]=20; map[index(255,256)]=19;
+    const enemies=[];
+    for(let i=0;i<71;i++){
+      let x,y;
+      do {x=1+random(238);y=1+random(254)} while(map[index(x,y)]||enemies.some(e=>e.x===x&&e.y===y));
+      if(i<21) map[index(x,y)]=40+i%6;
+      else {
+        const kind=['random','clockwise','counter'][random(3)];
+        enemies.push({x,y,kind,d:kind==='random'?random(8):random(4)*2,
+          sprite:96+random(3),hp:15,magic:100,arrows:20,delay:2+random(20),wait:1});
+      }
+    }
+    return {map,doors,enemies};
+  }
+
+  function render(){
+    const buttons = labels => labels.map(label=>'<button data-act="'+label+'">'+label+'</button>').join('');
+    return `<div class="ht-play">
+      <div class="ht-menu"><button disabled>Loading…</button><button>Sound off</button><button>Fullscreen</button></div>
+      <div class="ht-screen"><canvas width="320" height="208" aria-label="Halls of the Things maze"></canvas><div role="status"></div></div>
+      <svg class="ht-pad" viewBox="-80 -80 160 160" role="img" aria-label="Movement ring. Drag in any direction to walk. Return to centre or lift to stop.">
+        <circle r="78" fill="#19211c" stroke="#52604e" stroke-width="2"/>
+        <circle r="51" fill="#101612" stroke="#39483b"/>
+        ${Array.from({length:8},(_,i)=>`<path transform="rotate(${45*i})" d="M-7 -60 L0 -67 L7 -60" stroke="${i%2?'#738570':'#c0d2b8'}" stroke-width="3" fill="none"/>`).join('')}
+        <g><circle r="24" fill="#344535" stroke="#a7cd72" stroke-width="2"/><circle r="7" fill="#a7cd72"/></g>
+      </svg>
+      <div class="ht-actions">${buttons(['Lightning','Fireball','Arrow','Sword','Door','Take','Heal'])}</div>
+    </div><p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Stand beside a door or milk bottle to use it. Milk restores magic. Hold Heal to turn magic into health.</p>
+    <p class="micro">Move with cursor keys or Z X ' / · Enter lightning · Shift fireball · Keypad 8 6 2 4 or 5 arrows · S sword · Space door · Ctrl take · H heal · P pause</p>`;
+  }
+
+  function init(root){
+    const game=root.querySelector('.ht-play'), canvas=game.querySelector('canvas'), ctx=canvas.getContext('2d');
+    const [start,sound,full]=game.querySelectorAll('.ht-menu button'), status=game.querySelector('[role=status]');
+    const base='programs/things/', images={}, music=new Audio(), effects=new Set();
+    music.loop=true; music.volume=.20;
+    let enabled=false, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
+    const burning=[];
+    const held=new Map(), controller=new AbortController();
+    const listen=(el,name,fn)=>el.addEventListener(name,fn,{signal:controller.signal});
+    const pad=['↖','↑','↗','←','•','→','↙','↓','↘'];
+    const keys={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',KeyZ:'←',KeyX:'→',Quote:'↑',Slash:'↓',
+      Enter:'Lightning',ShiftLeft:'Fireball',ShiftRight:'Fireball',Space:'Door',KeyS:'Sword',KeyH:'Heal',
+      ControlLeft:'Take',ControlRight:'Take',Numpad5:'Arrow',Numpad8:'Bow0',Numpad6:'Bow1',Numpad2:'Bow2',Numpad4:'Bow3'};
+    function audio(){
+      if(enabled&&state==='running'){
+        if(!music.src) music.src=base+'audio/amber.mp3';
+        music.play().catch(()=>{});
+      } else {
+        music.pause();
+        for(const a of effects) a.pause();
+        effects.clear();
+      }
+    }
+    function fx(id){
+      if(!enabled)return;
+      const a=new Audio(base+'audio/HT'+id+'.wav');
+      effects.add(a);
+      a.onended=()=>effects.delete(a);
+      a.play().catch(()=>effects.delete(a));
+    }
+    function change(next){
+      state=next; held.clear(); resetStick(); clearInterval(timer);
+      status.textContent={running:'',paused:'Paused',won:'All 50 nasties defeated!',lost:'Game over'}[state];
+      start.textContent=state==='running'?'Pause':state==='paused'?'Resume':'Play again';
+      audio();
+      if(state==='running') timer=setInterval(update,65 / 3);
+      if(state==='won'||state==='lost') fx(state==='won'?'Cheer':'MyDeath');
+    }
+    start.onclick=()=>{
+      if(state==='running')return change('paused');
+      if(state!=='paused'){
+        ({map,enemies,doors}=level());
+        player={x:248,y:248,d:2,hp:100,magic:100,arrows:100};
+        burning.length=0; shots=[]; tick=messageUntil=0;
+      }
+      change('running'); draw();
+    };
+    sound.onclick=()=>{enabled=!enabled;sound.textContent=enabled?'Sound on':'Sound off';audio()};
+    function expand(on){
+      game.classList.toggle('expanded',on);
+      document.body.classList.toggle('ht-lock',on);
+      full.textContent=on?'Exit':'Fullscreen';
+    }
+    full.onclick=async()=>{
+      if(game.classList.contains('expanded')){
+        if(document.fullscreenElement===game) await document.exitFullscreen();
+        expand(false);
+      } else {
+        expand(true);
+        try {await game.requestFullscreen?.()} catch {} // Keep viewport mode on mobile Safari.
+      }
+    };
+    listen(document,'fullscreenchange',()=>expand(document.fullscreenElement===game));
+    const pause=()=>{if(state==='running')change('paused')};
+    listen(window,'blur',pause);
+    listen(document,'visibilitychange',()=>{if(document.hidden)pause()});
+    const tile=(x,y)=>x<0||x>255||y<0||y>256?16:map[index(x,y)] || (player.x===x&&player.y===y?64:enemies.find(e=>e.x===x&&e.y===y)?.sprite||0);
+    function hint(text){status.textContent=text;messageUntil=tick+54}
+    function fire(actor,type,target){
+      const cost={Lightning:2,Fireball:10,Arrow:1,Sword:0}[type], key=type==='Arrow'?'arrows':'magic';
+      if(actor[key]<cost){if(actor===player&&key!=='magic')hint('Out of '+key);return}
+      actor[key]-=cost;
+      const [dx,dy]=dirs[actor.d%4], n=target?distance(actor,target):1;
+      shots.push({x:actor.x,y:actor.y,dx:target?(target.x-actor.x)/n:dx,dy:target?(target.y-actor.y)/n:dy,
+        target,life:255,type,sprite:{Lightning:136,Fireball:132,Arrow:128+(target?target.y<actor.y?0:target.y>actor.y?2:target.x>actor.x?1:3:actor.d),Sword:140+actor.d}[type]});
+      if(distance(actor,player)<21)fx({Lightning:'Lightnin',Fireball:'FireBall',Arrow:'Arrow',Sword:'Sword'}[type]);
+    }
+    function action(name){
+      const p=player;
+      if(name==='Heal'){
+        if(p.magic&&p.hp<100){p.magic--;p.hp++;if(tick%6===0)fx('Heal')}
+        return;
+      }
+      if(name==='Door'||name==='Take'){
+        for(let y=p.y-1;y<=p.y+1;y++)for(let x=p.x-1;x<=p.x+1;x++){
+          const pos=index(x,y), v=map[pos], cells=doors.get(pos);
+          if(name==='Door'&&cells){
+            if(cells.some(c=>tile(c%256,c>>8)!==v))return hint('Door blocked');
+            for(const c of cells)map[c]=v>=32?0:cells[1]-cells[0]===1?32:33;
+            fx('Door');return;
+          }
+          if(name==='Take'&&v>=40&&v<=45){
+            if(p.magic===100)return hint('Magic full');
+            p.magic=Math.min(100,p.magic+8*(v-39));map[pos]=0;fx('PickUp');return;
+          }
+        }
+        return hint(name==='Door'?'Move beside a door':'Move beside milk');
+      }
+      if(name.startsWith('Bow')){p.d=+name[3];name='Arrow'}
+      let target;
+      if(name==='Lightning'||name==='Fireball'){
+        target=enemies.filter(e=>distance(e,p)<=20&&ThingsAI.sight(p,e,tile).clear)
+          .sort((a,b)=>distance(a,p)-distance(b,p))[0];
+        if(!target)return;
+      }
+      fire(p,name,target);
+    }
+    function move(){
+      const p=player;
+      let x=0,y=0;
+      for(const key of held.values()){
+        const i=pad.indexOf(key);
+        if(i>=0){x+=i%3-1;y+=Math.floor(i/3)-1}
+      }
+      x=Math.sign(x); y=Math.sign(y);
+      if(!x&&!y)return;
+      p.d=x?x>0?1:3:y>0?2:0;
+      const open=(x,y)=>[0,8].includes(tile(x,y));
+      if(open(p.x+x,p.y+y)){p.x+=x;p.y+=y}
+      else if(open(p.x+x,p.y))p.x+=x;
+      else if(open(p.x,p.y+y))p.y+=y;
+    }
+    function press(id,key){
+      if(state!=='running'||!key||held.get(id)===key)return;
+      held.set(id,key);
+      if(pad.includes(key))move();else action(key);
+    }
+    const ring=game.querySelector('.ht-pad'), knob=ring.querySelector('g');
+    const headings=['→','↘','↓','↙','←','↖','↑','↗'];
+    let thumb=null;
+    function resetStick(){
+      held.delete(thumb);
+      thumb=null;
+      knob.removeAttribute('transform');
+    }
+    function steer(e){
+      if(e.pointerId!==thumb)return;
+      const r=ring.getBoundingClientRect();
+      const x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height/2;
+      const radius=Math.hypot(x,y);
+      // Keep capture through the neutral zone so the same thumb can resume.
+      if(radius<r.width*.105){
+        held.delete(thumb);
+        knob.removeAttribute('transform');
+        return;
+      }
+      const scale=Math.min(160/r.width,51/radius);
+      knob.setAttribute('transform',`translate(${x*scale} ${y*scale})`);
+      const direction=headings[(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8];
+      if(held.has(thumb))held.set(thumb,direction);
+      else press(thumb,direction);
+    }
+    ring.onpointerdown=e=>{
+      e.preventDefault();
+      if(thumb!==null||state!=='running'||e.button!==0)return;
+      thumb=e.pointerId;
+      ring.setPointerCapture(thumb);
+      steer(e);
+    };
+    ring.onpointermove=steer;
+    ring.onpointerup=ring.onpointercancel=ring.onlostpointercapture=e=>{
+      if(e.pointerId===thumb)resetStick();
+    };
+    ring.oncontextmenu=e=>e.preventDefault();
+    for(const b of game.querySelectorAll('[data-act]')){
+      b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(e.pointerId,b.dataset.act)};
+      b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>held.delete(e.pointerId);
+      b.onclick=e=>{if(!e.detail){press('click',b.dataset.act);held.delete('click')}};
+      b.oncontextmenu=e=>e.preventDefault();
+    }
+    listen(window,'keydown',e=>{
+      if(e.code==='Escape'&&game.classList.contains('expanded'))return full.click();
+      if(e.code==='KeyP'&&!e.repeat)return start.click();
+      if(state!=='running'||!keys[e.code]||e.altKey||e.metaKey)return;
+      e.preventDefault();if(!e.repeat)press(e.code,keys[e.code]);
+    });
+    listen(window,'keyup',e=>held.delete(e.code));
+    function advance(s){
+      if(s.type==='Sword'&&s.used)return false;
+      if(--s.life===0)return false;
+      if(s.type==='Fireball'){
+        if(s.used&&tick%2)return true;
+        const n=distance(s,s.target);
+        if(n>=1&&s.target.hp>=0){
+          s.dx=(s.target.x-s.x)/n;
+          s.dy=(s.target.y-s.y)/n;
+        }
+      }
+      const oldX=s.x,oldY=s.y;
+      s.x+=s.dx;s.y+=s.dy;s.used=true;
+      const x=Math.round(s.x),y=Math.round(s.y);
+      const victim=player.x===x&&player.y===y?player:enemies.find(e=>e.x===x&&e.y===y);
+      if(victim){
+        victim.hp-={Sword:20,Arrow:15,Fireball:10,Lightning:5}[s.type];
+        if(victim===player)fx('Hit');
+        else if(victim.hp<0){
+          // ARM checkcollision leaves a weapon-specific body on the map.
+          const pos=index(x,y);
+          map[pos]=s.type==='Sword'?39:s.type==='Arrow'?38:34;
+          if(map[pos]===34)burning.push({pos,delay:victim.delay,next:tick+victim.delay});
+          enemies.splice(enemies.indexOf(victim),1);
+          if(distance(victim,player)<21)fx('NastyDea');
+        }
+        return s.type==='Sword'&&victim.hp>=0;
+      }
+      if([0,8].includes(tile(x,y)))return true;
+      if(s.type!=='Lightning')return false;
+      // Reflect off the struck wall, reversing both axes at a corner.
+      const hitX=map[index(x,Math.round(oldY))], hitY=map[index(Math.round(oldX),y)];
+      if(hitX||!hitY)s.dx*=-1;
+      if(hitY||!hitX)s.dy*=-1;
+      s.x=oldX;s.y=oldY;
+      return true;
+    }
+    function update(){
+      tick++;
+      // burningbody cycles sprites 34–37 at the nastie's movement interval.
+      for(const body of burning){
+        if(tick===body.next){
+          map[body.pos]=map[body.pos]===37?34:map[body.pos]+1;
+          body.next+=body.delay;
+        }
+      }
+      if(tick>=messageUntil)status.textContent='';
+      if(tick%2===0)move();
+      if([...held.values()].includes('Heal'))action('Heal');
+      for(const e of enemies){
+        if(--e.wait)continue;
+        e.wait=e.delay;
+        Object.assign(e,ThingsAI.move(e,e.kind,tile,!random(32),random(8)).enemy);
+        if(distance(e,player)>20)continue;
+        const shot=ThingsAI.decide(e,player,tile,random(16));
+        if(shot.allowed)fire(e,{arrow:'Arrow',fireball:'Fireball',lightning:'Lightning'}[shot.weapon],player);
+      }
+      shots=shots.filter(advance);
+      draw();
+      if(player.hp<0)change('lost');else if(!enemies.length)change('won');
+    }
+    function draw(){
+      const p=player, left=Math.max(0,Math.min(216,p.x-20)), top=Math.max(0,Math.min(235,p.y-11));
+      ctx.fillStyle='black';ctx.fillRect(0,0,320,208);
+      function sprite(id,x,y){ctx.drawImage(images[id],(x-left)*8,(y-top)*8)}
+      for(let y=top;y<top+22;y++)for(let x=left;x<left+40;x++){
+        const v=map[index(x,y)];
+        if(v)sprite(v,x,y);
+      }
+      for(const e of enemies)sprite(e.sprite,e.x,e.y);
+      sprite(64+p.d,p.x,p.y);
+      for(const s of shots)sprite(s.sprite,Math.round(s.x),Math.round(s.y));
+      ctx.fillStyle='#151b16';ctx.fillRect(0,176,320,32);
+      ctx.font='10px monospace';
+      ['Health','Magic','Arrows'].forEach((name,i)=>{
+        const x=6+i*77,v=Math.max(0,p[['hp','magic','arrows'][i]]);
+        ctx.fillStyle='#fff';ctx.fillText(name+' '+v,x,190);
+        ctx.fillStyle='#394338';ctx.fillRect(x,195,68,5);
+        ctx.fillStyle=['#ff7068','#69dcff','#ffdc54'][i];ctx.fillRect(x,195,v*.68,5);
+      });
+      ctx.fillStyle='#c7ed93';ctx.fillText('Nasties '+enemies.length,242,190);
+      const near=enemies.reduce((a,b)=>!a||distance(b,p)<distance(a,p)?b:a,null);
+      if(near){
+        const angle=Math.atan2(near.y-p.y,near.x-p.x);
+        ctx.fillText(['E','SE','S','SW','W','NW','N','NE'][(Math.round(angle*4/Math.PI)+8)%8]+'  '+distance(near,p),242,202);
+      }
+    }
+    const ids=['title',8,64,65,66,67,96,97,98,128,129,130,131,132,136,140,141,142,143];
+    for(let i=16;i<=45;i++)if(i!==31)ids.push(i);
+    Promise.all(ids.map(id=>{
+      const img=images[id]=new Image();
+      img.src=base+'sprites/'+id+'.png';
+      return img.decode();
+    })).then(()=>{
+      if(disposed)return;
+      ctx.drawImage(images.title,56,17);
+      ctx.fillStyle='#c7ed93';ctx.font='12px monospace';
+      ctx.fillText('THOMAS NEWCOMB  /  AUG 1996',62,190);
+      start.disabled=false;start.textContent='Start';
+    }).catch(()=>status.textContent='Could not load sprites. Reload to retry.');
+    requestAnimationFrame(()=>{if(!disposed)game.scrollIntoView({block:'center'})});
+    return ()=>{disposed=true;controller.abort();clearInterval(timer);enabled=false;audio();expand(false)};
+  }
+  return {render,init};
+})();
