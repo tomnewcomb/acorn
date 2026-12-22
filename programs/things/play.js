@@ -71,7 +71,13 @@ const ThingsPlay = (() => {
         <g><circle r="24" fill="#344535" stroke="#a7cd72" stroke-width="2"/><circle r="7" fill="#a7cd72"/></g>
       </svg>
       <div class="ht-actions">${buttons(['Lightning','Fireball','Arrow','Sword','Door','Take','Heal'])}</div>
-    </div><p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Stand beside a door or milk bottle to use it. Milk restores magic. Hold Heal to turn magic into health.</p>
+    </div>
+    <div class="ht-speed">
+      <label for="ht-rate">Game speed</label><output for="ht-rate">100%</output>
+      <input id="ht-rate" type="range" min="25" max="200" step="5" value="100">
+      <span>25%</span><span>200%</span>
+    </div>
+    <p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Stand beside a door or milk bottle to use it. Milk restores magic. Hold Heal to turn magic into health.</p>
     <p class="micro">Move with cursor keys or Z X ' / · Enter lightning · Shift fireball · Keypad 8 6 2 4 or 5 arrows · S sword · Space door · Ctrl take · H heal · P pause</p>`;
   }
 
@@ -82,6 +88,7 @@ const ThingsPlay = (() => {
     music.loop=true; music.volume=.20;
     let enabled=false, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
     const burning=[];
+    const pendingSteps=new Map();
     const held=new Map(), controller=new AbortController();
     const listen=(el,name,fn)=>el.addEventListener(name,fn,{signal:controller.signal});
     const pad=['↖','↑','↗','←','•','→','↙','↓','↘'];
@@ -105,12 +112,34 @@ const ThingsPlay = (() => {
       a.onended=()=>effects.delete(a);
       a.play().catch(()=>effects.delete(a));
     }
+    const rate=root.querySelector('#ht-rate'), readout=root.querySelector('.ht-speed output');
+    let lastFrame, progress=0;
+    function showRate(){
+      readout.value=rate.value+'%';
+      rate.setAttribute('aria-valuetext',readout.value);
+    }
+    listen(rate,'input',showRate);
+    showRate();
+    // Keep fractional ticks so fast settings also work on 60 Hz screens.
+    function frame(now){
+      progress+=Math.min(100,Math.max(0,now-lastFrame))*rate.valueAsNumber*2.4/6500;
+      lastFrame=now;
+      while(progress>=1&&state==='running'){
+        progress--;
+        update();
+      }
+      if(state==='running')timer=requestAnimationFrame(frame);
+    }
     function change(next){
-      state=next; held.clear(); resetStick(); clearInterval(timer);
+      state=next; held.clear(); pendingSteps.clear(); resetStick(); cancelAnimationFrame(timer);
       status.textContent={running:'',paused:'Paused',won:'All 50 nasties defeated!',lost:'Game over'}[state];
       start.textContent=state==='running'?'Pause':state==='paused'?'Resume':'Play again';
       audio();
-      if(state==='running') timer=setInterval(update,65 / 3);
+      if(state==='running'){
+        progress=0;
+        lastFrame=performance.now();
+        timer=requestAnimationFrame(frame);
+      }
       if(state==='won'||state==='lost') fx(state==='won'?'Cheer':'MyDeath');
     }
     start.onclick=()=>{
@@ -149,7 +178,7 @@ const ThingsPlay = (() => {
       actor[key]-=cost;
       const [dx,dy]=dirs[actor.d%4], n=target?distance(actor,target):1;
       shots.push({x:actor.x,y:actor.y,dx:target?(target.x-actor.x)/n:dx,dy:target?(target.y-actor.y)/n:dy,
-        target,life:255,type,sprite:{Lightning:136,Fireball:132,Arrow:128+(target?target.y<actor.y?0:target.y>actor.y?2:target.x>actor.x?1:3:actor.d),Sword:140+actor.d}[type]});
+        target,life:type==='Fireball'?128:255,type,sprite:{Lightning:136,Fireball:132,Arrow:128+(target?target.y<actor.y?0:target.y>actor.y?2:target.x>actor.x?1:3:actor.d),Sword:140+actor.d}[type]});
       if(distance(actor,player)<21)fx({Lightning:'Lightnin',Fireball:'FireBall',Arrow:'Arrow',Sword:'Sword'}[type]);
     }
     function action(name){
@@ -185,7 +214,10 @@ const ThingsPlay = (() => {
     function move(){
       const p=player;
       let x=0,y=0;
-      for(const key of held.values()){
+      // Sample movement once per object pass, retaining taps shorter than one tick.
+      const inputs=pendingSteps.size?new Map([...pendingSteps,...held]):held;
+      pendingSteps.clear();
+      for(const key of inputs.values()){
         const i=pad.indexOf(key);
         if(i>=0){x+=i%3-1;y+=Math.floor(i/3)-1}
       }
@@ -200,7 +232,7 @@ const ThingsPlay = (() => {
     function press(id,key){
       if(state!=='running'||!key||held.get(id)===key)return;
       held.set(id,key);
-      if(pad.includes(key))move();else action(key);
+      if(pad.includes(key))pendingSteps.set(id,key);else action(key);
     }
     const ring=game.querySelector('.ht-pad'), knob=ring.querySelector('g');
     const headings=['→','↘','↓','↙','←','↖','↑','↗'];
@@ -246,6 +278,7 @@ const ThingsPlay = (() => {
       b.oncontextmenu=e=>e.preventDefault();
     }
     listen(window,'keydown',e=>{
+      if(e.target===rate&&e.code.startsWith('Arrow'))return;
       if(e.code==='Escape'&&game.classList.contains('expanded'))return full.click();
       if(e.code==='KeyP'&&!e.repeat)return start.click();
       if(state!=='running'||!keys[e.code]||e.altKey||e.metaKey)return;
@@ -254,9 +287,13 @@ const ThingsPlay = (() => {
     listen(window,'keyup',e=>held.delete(e.code));
     function advance(s){
       if(s.type==='Sword'&&s.used)return false;
+      // Acorn lines 6190–6240 and 10200–10210: start at 1, reload with 2.
+      if(s.type==='Fireball'){
+        if(s.wait===1){s.wait=0;return true}
+        s.wait=1;
+      }
       if(--s.life===0)return false;
       if(s.type==='Fireball'){
-        if(s.used&&tick%2)return true;
         const n=distance(s,s.target);
         if(n>=1&&s.target.hp>=0){
           s.dx=(s.target.x-s.x)/n;
@@ -299,7 +336,7 @@ const ThingsPlay = (() => {
         }
       }
       if(tick>=messageUntil)status.textContent='';
-      if(tick%2===0)move();
+      move();
       if([...held.values()].includes('Heal'))action('Heal');
       for(const e of enemies){
         if(--e.wait)continue;
@@ -353,7 +390,7 @@ const ThingsPlay = (() => {
       start.disabled=false;start.textContent='Start';
     }).catch(()=>status.textContent='Could not load sprites. Reload to retry.');
     requestAnimationFrame(()=>{if(!disposed)game.scrollIntoView({block:'center'})});
-    return ()=>{disposed=true;controller.abort();clearInterval(timer);enabled=false;audio();expand(false)};
+    return ()=>{disposed=true;controller.abort();cancelAnimationFrame(timer);enabled=false;audio();expand(false)};
   }
   return {render,init};
 })();
