@@ -63,7 +63,11 @@ const ThingsPlay = (() => {
     const buttons = labels => labels.map(label=>'<button data-act="'+label+'">'+label+'</button>').join('');
     return `<div class="ht-play">
       <div class="ht-menu"><button disabled>Loading…</button><button>Sound on</button><button>Fullscreen</button></div>
-      <div class="ht-screen"><canvas width="320" height="208" aria-label="Halls of the Things maze"></canvas><div role="status"></div></div>
+      <div class="ht-stage"><div class="ht-screen"><canvas width="320" height="208" aria-label="Halls of the Things maze"></canvas><div role="status"></div></div></div>
+      <div class="ht-stats">
+        ${['Health','Magic','Arrows'].map(name=>`<div>${name}<b>100</b><span><span></span></span></div>`).join('')}
+        <div>Nasties<b>50</b></div><div>Nearest<b>—</b></div>
+      </div>
       <svg class="ht-pad" viewBox="-80 -80 160 160" role="img" aria-label="Movement ring. Drag in any direction to walk. Return to centre or lift to stop.">
         <circle r="78" fill="#19211c" stroke="#52604e" stroke-width="2"/>
         <circle r="51" fill="#101612" stroke="#39483b"/>
@@ -88,6 +92,26 @@ const ThingsPlay = (() => {
     const base='programs/things/', images={}, music=new Audio(), effects=new Set();
     music.loop=true; music.volume=.20;
     let enabled=true, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
+    const stage=game.querySelector('.ht-stage'), screen=game.querySelector('.ht-screen');
+    const stats=game.querySelector('.ht-stats'), values=stats.querySelectorAll('b'), bars=stats.querySelectorAll('span > span');
+    let rows=22, sideStats=false;
+    function fitMaze(){
+      const expanded=game.classList.contains('expanded');
+      sideStats=getComputedStyle(stats).display!=='none';
+      const extra=sideStats?0:4;
+      const {width,height}=stage.getBoundingClientRect();
+      if(!width||!height)return;
+      rows=expanded?Math.max(24,Math.min(32,Math.round(40*height/width)-extra)):22;
+      const units=player?rows+extra:26;
+      screen.style.width=expanded?Math.min(width,height*40/units)+'px':'';
+      if(player){
+        if(canvas.height!==units*8)canvas.height=units*8;
+        status.classList.toggle('player-high',state==='lost'&&player.y<units*.35);
+        draw();
+      }
+    }
+    const resize=new ResizeObserver(fitMaze);
+    resize.observe(stage);
     const burning=[];
     const pendingSteps=new Map(), pendingWeapons=[];
     const held=new Map(), controller=new AbortController();
@@ -163,7 +187,7 @@ const ThingsPlay = (() => {
     function change(next){
       state=next; held.clear(); pendingSteps.clear(); pendingWeapons.length=0; resetStick(); cancelAnimationFrame(timer);
       status.classList.toggle('game-over',state==='lost');
-      status.classList.toggle('player-high',state==='lost' && player.y<10);
+      status.classList.toggle('player-high',state==='lost' && player.y<canvas.height/8*.35);
       status.textContent={running:'',paused:'Paused',won:'All 50 nasties defeated!',lost:'Game over'}[state];
       start.textContent=state==='running'?'Pause':state==='paused'?'Resume':'Play again';
       audio();
@@ -181,13 +205,15 @@ const ThingsPlay = (() => {
         player={x:248,y:248,d:2,hp:100,magic:100,arrows:100};
         burning.length=0; shots=[]; tick=messageUntil=0;
       }
-      change('running'); draw();
+      stats.classList.add('active');
+      change('running'); fitMaze();
     };
     sound.onclick=()=>{enabled=!enabled;sound.textContent=enabled?'Sound on':'Sound off';audio()};
     function expand(on){
       game.classList.toggle('expanded',on);
       document.body.classList.toggle('ht-lock',on);
       full.textContent=on?'Exit':'Fullscreen';
+      if(!disposed)fitMaze();
     }
     full.onclick=async()=>{
       if(game.classList.contains('expanded')){
@@ -410,10 +436,10 @@ const ThingsPlay = (() => {
     }
     function draw(){
       updateInteraction();
-      const p=player, left=Math.max(0,Math.min(216,p.x-20)), top=Math.max(0,Math.min(235,p.y-11));
-      ctx.fillStyle='black';ctx.fillRect(0,0,320,208);
+      const p=player, left=Math.max(0,Math.min(216,p.x-20)), top=Math.max(0,Math.min(257-rows,p.y-Math.floor(rows/2)));
+      ctx.fillStyle='black';ctx.fillRect(0,0,320,canvas.height);
       function sprite(id,x,y){ctx.drawImage(images[id],(x-left)*8,(y-top)*8)}
-      for(let y=top;y<top+22;y++)for(let x=left;x<left+40;x++){
+      for(let y=top;y<top+rows;y++)for(let x=left;x<left+40;x++){
         const v=map[index(x,y)];
         if(v)sprite(v,x,y);
       }
@@ -421,20 +447,32 @@ const ThingsPlay = (() => {
       if(p.hp>=0)sprite(64+p.d,p.x,p.y);
       for(const s of shots)sprite(s.sprite,Math.round(s.x),Math.round(s.y));
       if(p.hp<0)sprite(50,p.x,p.y); // Acorn killmoi cross, above the final shot
-      ctx.fillStyle='#151b16';ctx.fillRect(0,176,320,32);
-      ctx.font='10px monospace';
-      ['Health','Magic','Arrows'].forEach((name,i)=>{
-        const x=6+i*77,v=Math.max(0,p[['hp','magic','arrows'][i]]);
-        ctx.fillStyle='#fff';ctx.fillText(name+' '+v,x,190);
-        ctx.fillStyle='#394338';ctx.fillRect(x,195,68,5);
-        ctx.fillStyle=['#ff7068','#69dcff','#ffdc54'][i];ctx.fillRect(x,195,v*.68,5);
-      });
-      ctx.fillStyle='#c7ed93';ctx.fillText('Nasties '+enemies.length,242,190);
       const near=enemies.reduce((a,b)=>!a||distance(b,p)<distance(a,p)?b:a,null);
+      let bearing='—';
       if(near){
         const angle=Math.atan2(near.y-p.y,near.x-p.x);
-        ctx.fillText(['E','SE','S','SW','W','NW','N','NE'][(Math.round(angle*4/Math.PI)+8)%8]+'  '+distance(near,p),242,202);
+        bearing=['E','SE','S','SW','W','NW','N','NE'][(Math.round(angle*4/Math.PI)+8)%8]+' '+distance(near,p);
       }
+      const resources=[Math.max(0,p.hp),p.magic,p.arrows];
+      if(sideStats){
+        [...resources,enemies.length,bearing].forEach((v,i)=>{
+          if(values[i].textContent===String(v))return;
+          values[i].textContent=v;
+          if(bars[i])bars[i].style.width=v+'%';
+        });
+        return;
+      }
+      const y=rows*8;
+      ctx.fillStyle='#151b16';ctx.fillRect(0,y,320,32);
+      ctx.font='10px monospace';
+      ['Health','Magic','Arrows'].forEach((name,i)=>{
+        const x=6+i*77,v=resources[i];
+        ctx.fillStyle='#fff';ctx.fillText(name+' '+v,x,y+14);
+        ctx.fillStyle='#394338';ctx.fillRect(x,y+19,68,5);
+        ctx.fillStyle=['#ff7068','#69dcff','#ffdc54'][i];ctx.fillRect(x,y+19,v*.68,5);
+      });
+      ctx.fillStyle='#c7ed93';ctx.fillText('Nasties '+enemies.length,242,y+14);
+      if(near)ctx.fillText(bearing,242,y+26);
     }
     const ids=['title',8,50,64,65,66,67,96,97,98,128,129,130,131,132,136,140,141,142,143];
     for(let i=16;i<=45;i++)if(i!==31)ids.push(i);
@@ -450,7 +488,7 @@ const ThingsPlay = (() => {
       start.disabled=false;start.textContent='Start';
     }).catch(()=>status.textContent='Could not load sprites. Reload to retry.');
     requestAnimationFrame(()=>{if(!disposed)game.scrollIntoView({block:'center'})});
-    return ()=>{disposed=true;controller.abort();cancelAnimationFrame(timer);enabled=false;audio();mixer?.close().catch(()=>{});expand(false)};
+    return ()=>{disposed=true;resize.disconnect();controller.abort();cancelAnimationFrame(timer);enabled=false;audio();mixer?.close().catch(()=>{});expand(false)};
   }
   return {render,init};
 })();
