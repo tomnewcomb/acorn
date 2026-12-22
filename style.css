@@ -97,7 +97,7 @@
 .ht-screen div:not(:empty){position:absolute;inset:40% 0 auto;text-align:center;background:#121912ed;color:#d6ffa7;padding:10px;font:bold 14px var(--mono)}
 .ht-pad,.ht-actions{display:grid;gap:4px;width:100%;max-width:176px;touch-action:none}
 .ht-actions{grid-template-columns:1fr 1fr}
-.ht-actions button:last-child{grid-column:span 2}
+.ht-actions button[data-act="Take"]{color:#c7ed93}
 .ht-pad{display:block;aspect-ratio:1;cursor:grab;border-radius:50%;-webkit-touch-callout:none}
 .ht-pad:active{cursor:grabbing}
 .ht-pad *{pointer-events:none}

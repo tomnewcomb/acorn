@@ -70,20 +70,21 @@ const ThingsPlay = (() => {
         ${Array.from({length:8},(_,i)=>`<path transform="rotate(${45*i})" d="M-7 -60 L0 -67 L7 -60" stroke="${i%2?'#738570':'#c0d2b8'}" stroke-width="3" fill="none"/>`).join('')}
         <g><circle r="24" fill="#344535" stroke="#a7cd72" stroke-width="2"/><circle r="7" fill="#a7cd72"/></g>
       </svg>
-      <div class="ht-actions">${buttons(['Lightning','Fireball','Arrow','Sword','Door','Take','Heal'])}</div>
+      <div class="ht-actions">${buttons(['Lightning','Fireball','Arrow','Sword','Door','Heal'])}</div>
     </div>
     <div class="ht-speed">
       <label for="ht-rate">Game speed</label><output for="ht-rate">100%</output>
       <input id="ht-rate" type="range" min="25" max="200" step="5" value="100">
       <span>25%</span><span>200%</span>
     </div>
-    <p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Stand beside a door or milk bottle to use it. Milk restores magic. Hold Heal to turn magic into health.</p>
+    <p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Tap Door to open or close a nearby door. When you’re beside milk and your magic is below full, Door changes to Take. Tap Take to restore magic. Hold Heal to turn magic into health.</p>
     <p class="micro">Move with cursor keys or Z X ' / · Enter lightning · Shift fireball · Keypad 8 6 2 4 or 5 arrows · S sword · Space door · Ctrl take · H heal · P pause</p>`;
   }
 
   function init(root){
     const game=root.querySelector('.ht-play'), canvas=game.querySelector('canvas'), ctx=canvas.getContext('2d');
     const [start,sound,full]=game.querySelectorAll('.ht-menu button'), status=game.querySelector('[role=status]');
+    const interaction=game.querySelector('[data-act="Door"]');
     const base='programs/things/', images={}, music=new Audio(), effects=new Set();
     music.loop=true; music.volume=.20;
     let enabled=true, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
@@ -214,26 +215,42 @@ const ThingsPlay = (() => {
         target,life:type==='Fireball'?128:255,type,sprite:{Lightning:136,Fireball:132,Arrow:128+(target?target.y<actor.y?0:target.y>actor.y?2:target.x>actor.x?1:3:actor.d),Sword:140+actor.d}[type]});
       if(distance(actor,player)<21)fx({Lightning:'Lightnin',Fireball:'FireBall',Arrow:'Arrow',Sword:'Sword'}[type]);
     }
+    function nearbyMilk(){
+      for(let y=player.y-1;y<=player.y+1;y++)for(let x=player.x-1;x<=player.x+1;x++){
+        const pos=index(x,y);
+        if(map[pos]>=40&&map[pos]<=45)return pos;
+      }
+    }
+    function updateInteraction(){
+      const name=player.magic<100&&nearbyMilk()!==undefined?'Take':'Door';
+      if(interaction.dataset.act!==name){
+        interaction.dataset.act=name;
+        interaction.textContent=name;
+      }
+    }
     function action(name){
       const p=player;
       if(name==='Heal'){
         if(p.magic&&p.hp<100){p.magic--;p.hp++;if(tick%6===0)fx('Heal')}
         return;
       }
-      if(name==='Door'||name==='Take'){
+      if(name==='Take'){
+        const pos=nearbyMilk();
+        if(pos===undefined)return hint('Move beside milk');
+        if(p.magic>=100)return hint('Magic full');
+        p.magic=Math.min(100,p.magic+8*(map[pos]-39));
+        map[pos]=0;fx('PickUp');return;
+      }
+      if(name==='Door'){
         for(let y=p.y-1;y<=p.y+1;y++)for(let x=p.x-1;x<=p.x+1;x++){
           const pos=index(x,y), v=map[pos], cells=doors.get(pos);
-          if(name==='Door'&&cells){
+          if(cells){
             if(cells.some(c=>tile(c%256,c>>8)!==v))return hint('Door blocked');
             for(const c of cells)map[c]=v>=32?0:cells[1]-cells[0]===1?32:33;
             fx('Door');return;
           }
-          if(name==='Take'&&v>=40&&v<=45){
-            if(p.magic===100)return hint('Magic full');
-            p.magic=Math.min(100,p.magic+8*(v-39));map[pos]=0;fx('PickUp');return;
-          }
         }
-        return hint(name==='Door'?'Move beside a door':'Move beside milk');
+        return hint('Move beside a door');
       }
       if(name.startsWith('Bow')){p.d=+name[3];name='Arrow'}
       let target;
@@ -266,7 +283,7 @@ const ThingsPlay = (() => {
       if(state!=='running'||!key||held.get(id)===key)return;
       held.set(id,key);
       if(pad.includes(key))pendingSteps.set(id,key);
-      else if(['Door','Take','Heal'].includes(key))action(key);
+      else if(['Door','Take','Heal'].includes(key)){action(key);updateInteraction()}
       else pendingWeapons.push(key);
     }
     const ring=game.querySelector('.ht-pad'), knob=ring.querySelector('g');
@@ -390,6 +407,7 @@ const ThingsPlay = (() => {
       if(player.hp<0)change('lost');else if(!enemies.length)change('won');
     }
     function draw(){
+      updateInteraction();
       const p=player, left=Math.max(0,Math.min(216,p.x-20)), top=Math.max(0,Math.min(235,p.y-11));
       ctx.fillStyle='black';ctx.fillRect(0,0,320,208);
       function sprite(id,x,y){ctx.drawImage(images[id],(x-left)*8,(y-top)*8)}
