@@ -106,7 +106,6 @@ const ThingsPlay = (() => {
       screen.style.width=expanded?Math.min(width,height*40/units)+'px':'';
       if(player){
         if(canvas.height!==units*8)canvas.height=units*8;
-        status.classList.toggle('player-high',state==='lost'&&player.y<units*.35);
         draw();
       }
     }
@@ -186,8 +185,6 @@ const ThingsPlay = (() => {
     }
     function change(next){
       state=next; held.clear(); pendingSteps.clear(); pendingWeapons.length=0; resetStick(); cancelAnimationFrame(timer);
-      status.classList.toggle('game-over',state==='lost');
-      status.classList.toggle('player-high',state==='lost' && player.y<canvas.height/8*.35);
       status.textContent={running:'',paused:'Paused',won:'All 50 nasties defeated!',lost:'Game over'}[state];
       start.textContent=state==='running'?'Pause':state==='paused'?'Resume':'Play again';
       audio();
@@ -437,6 +434,7 @@ const ThingsPlay = (() => {
     function draw(){
       updateInteraction();
       const p=player, left=Math.max(0,Math.min(216,p.x-20)), top=Math.max(0,Math.min(257-rows,p.y-Math.floor(rows/2)));
+      status.classList.toggle('player-high',(p.y-top)*8<=canvas.height*.35);
       ctx.fillStyle='black';ctx.fillRect(0,0,320,canvas.height);
       function sprite(id,x,y){ctx.drawImage(images[id],(x-left)*8,(y-top)*8)}
       for(let y=top;y<top+rows;y++)for(let x=left;x<left+40;x++){
