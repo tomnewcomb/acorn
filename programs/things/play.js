@@ -162,6 +162,8 @@ const ThingsPlay = (() => {
     }
     function change(next){
       state=next; held.clear(); pendingSteps.clear(); pendingWeapons.length=0; resetStick(); cancelAnimationFrame(timer);
+      status.classList.toggle('game-over',state==='lost');
+      status.classList.toggle('player-high',state==='lost' && player.y<10);
       status.textContent={running:'',paused:'Paused',won:'All 50 nasties defeated!',lost:'Game over'}[state];
       start.textContent=state==='running'?'Pause':state==='paused'?'Resume':'Play again';
       audio();
@@ -416,8 +418,9 @@ const ThingsPlay = (() => {
         if(v)sprite(v,x,y);
       }
       for(const e of enemies)sprite(e.sprite,e.x,e.y);
-      sprite(64+p.d,p.x,p.y);
+      if(p.hp>=0)sprite(64+p.d,p.x,p.y);
       for(const s of shots)sprite(s.sprite,Math.round(s.x),Math.round(s.y));
+      if(p.hp<0)sprite(50,p.x,p.y); // Acorn killmoi cross, above the final shot
       ctx.fillStyle='#151b16';ctx.fillRect(0,176,320,32);
       ctx.font='10px monospace';
       ['Health','Magic','Arrows'].forEach((name,i)=>{
@@ -433,7 +436,7 @@ const ThingsPlay = (() => {
         ctx.fillText(['E','SE','S','SW','W','NW','N','NE'][(Math.round(angle*4/Math.PI)+8)%8]+'  '+distance(near,p),242,202);
       }
     }
-    const ids=['title',8,64,65,66,67,96,97,98,128,129,130,131,132,136,140,141,142,143];
+    const ids=['title',8,50,64,65,66,67,96,97,98,128,129,130,131,132,136,140,141,142,143];
     for(let i=16;i<=45;i++)if(i!==31)ids.push(i);
     Promise.all(ids.map(id=>{
       const img=images[id]=new Image();

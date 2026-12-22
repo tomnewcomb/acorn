@@ -95,9 +95,11 @@
 .ht-screen{position:relative;max-width:640px;background:black}
 .ht-screen canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
 .ht-screen div:not(:empty){position:absolute;inset:40% 0 auto;text-align:center;background:#121912ed;color:#d6ffa7;padding:10px;font:bold 14px var(--mono)}
+.ht-screen div.game-over:not(:empty){inset:auto 0 65%}
+.ht-screen div.game-over.player-high:not(:empty){inset:52% 0 auto}
 .ht-pad,.ht-actions{display:grid;gap:4px;width:100%;max-width:176px;touch-action:none}
 .ht-actions{grid-template-columns:1fr 1fr}
-.ht-actions button[data-act="Take"]{color:#c7ed93}
+.ht-actions button[data-act="Take"]{background:#c7ed93;color:#101710}
 .ht-pad{display:block;aspect-ratio:1;cursor:grab;border-radius:50%;-webkit-touch-callout:none}
 .ht-pad:active{cursor:grabbing}
 .ht-pad *{pointer-events:none}
