@@ -62,7 +62,7 @@ const ThingsPlay = (() => {
   function render(){
     const buttons = labels => labels.map(label=>'<button data-act="'+label+'">'+label+'</button>').join('');
     return `<div class="ht-play">
-      <div class="ht-menu"><button disabled>Loading…</button><button>Sound off</button><button>Fullscreen</button></div>
+      <div class="ht-menu"><button disabled>Loading…</button><button>Sound on</button><button>Fullscreen</button></div>
       <div class="ht-screen"><canvas width="320" height="208" aria-label="Halls of the Things maze"></canvas><div role="status"></div></div>
       <svg class="ht-pad" viewBox="-80 -80 160 160" role="img" aria-label="Movement ring. Drag in any direction to walk. Return to centre or lift to stop.">
         <circle r="78" fill="#19211c" stroke="#52604e" stroke-width="2"/>
@@ -86,28 +86,57 @@ const ThingsPlay = (() => {
     const [start,sound,full]=game.querySelectorAll('.ht-menu button'), status=game.querySelector('[role=status]');
     const base='programs/things/', images={}, music=new Audio(), effects=new Set();
     music.loop=true; music.volume=.20;
-    let enabled=false, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
+    let enabled=true, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
     const burning=[];
-    const pendingSteps=new Map();
+    const pendingSteps=new Map(), pendingWeapons=[];
     const held=new Map(), controller=new AbortController();
     const listen=(el,name,fn)=>el.addEventListener(name,fn,{signal:controller.signal});
     const pad=['↖','↑','↗','←','•','→','↙','↓','↘'];
     const keys={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',KeyZ:'←',KeyX:'→',Quote:'↑',Slash:'↓',
       Enter:'Lightning',ShiftLeft:'Fireball',ShiftRight:'Fireball',Space:'Door',KeyS:'Sword',KeyH:'Heal',
       ControlLeft:'Take',ControlRight:'Take',Numpad5:'Arrow',Numpad8:'Bow0',Numpad6:'Bow1',Numpad2:'Bow2',Numpad4:'Bow3'};
+    // Decode effects once. Each trigger gets its own voice so rapid shots overlap.
+    const buffers=new Map();
+    const effectURL=id=>base+'audio/HT'+id+'.wav';
+    let mixer;
+    try {
+      const AudioEngine=window.AudioContext||window.webkitAudioContext;
+      if(AudioEngine)mixer=new AudioEngine({latencyHint:'interactive'});
+    } catch {} // Keep HTML audio available when Web Audio is unavailable.
+    async function preload(id){
+      try {
+        const response=await fetch(effectURL(id),{signal:controller.signal});
+        if(!response.ok)return;
+        const buffer=await mixer.decodeAudioData(await response.arrayBuffer());
+        if(!disposed)buffers.set(id,buffer);
+      } catch {} // An individual missing buffer can still use the fallback.
+    }
+    if(mixer){
+      for(const id of ['Arrow','Sword','Lightnin','FireBall','Hit','Door','Heal','PickUp','NastyDea','Cheer','MyDeath'])preload(id);
+    }
     function audio(){
       if(enabled&&state==='running'){
+        if(mixer&&mixer.state!=='running')mixer.resume().catch(()=>{});
         if(!music.src) music.src=base+'audio/amber.mp3';
         music.play().catch(()=>{});
       } else {
         music.pause();
-        for(const a of effects) a.pause();
+        for(const a of effects) a.stop ? a.stop() : a.pause();
         effects.clear();
       }
     }
     function fx(id){
       if(!enabled)return;
-      const a=new Audio(base+'audio/HT'+id+'.wav');
+      if(buffers.has(id)&&mixer.state==='running'){
+        const voice=mixer.createBufferSource();
+        voice.buffer=buffers.get(id);
+        voice.connect(mixer.destination);
+        effects.add(voice);
+        voice.onended=()=>effects.delete(voice);
+        voice.start();
+        return;
+      }
+      const a=new Audio(effectURL(id));
       effects.add(a);
       a.onended=()=>effects.delete(a);
       a.play().catch(()=>effects.delete(a));
@@ -131,7 +160,7 @@ const ThingsPlay = (() => {
       if(state==='running')timer=requestAnimationFrame(frame);
     }
     function change(next){
-      state=next; held.clear(); pendingSteps.clear(); resetStick(); cancelAnimationFrame(timer);
+      state=next; held.clear(); pendingSteps.clear(); pendingWeapons.length=0; resetStick(); cancelAnimationFrame(timer);
       status.textContent={running:'',paused:'Paused',won:'All 50 nasties defeated!',lost:'Game over'}[state];
       start.textContent=state==='running'?'Pause':state==='paused'?'Resume':'Play again';
       audio();
@@ -171,6 +200,10 @@ const ThingsPlay = (() => {
     listen(window,'blur',pause);
     listen(document,'visibilitychange',()=>{if(document.hidden)pause()});
     const tile=(x,y)=>x<0||x>255||y<0||y>256?16:map[index(x,y)] || (player.x===x&&player.y===y?64:enemies.find(e=>e.x===x&&e.y===y)?.sprite||0);
+    // The Acorn movement checks see weapon sprites on the map (lines 8920–8950).
+    function movementTile(x,y){
+      return tile(x,y)||shots.find(s=>s.used&&Math.round(s.x)===x&&Math.round(s.y)===y)?.sprite||0;
+    }
     function hint(text){status.textContent=text;messageUntil=tick+54}
     function fire(actor,type,target){
       const cost={Lightning:2,Fireball:10,Arrow:1,Sword:0}[type], key=type==='Arrow'?'arrows':'magic';
@@ -224,7 +257,7 @@ const ThingsPlay = (() => {
       x=Math.sign(x); y=Math.sign(y);
       if(!x&&!y)return;
       p.d=x?x>0?1:3:y>0?2:0;
-      const open=(x,y)=>[0,8].includes(tile(x,y));
+      const open=(x,y)=>[0,8].includes(movementTile(x,y));
       if(open(p.x+x,p.y+y)){p.x+=x;p.y+=y}
       else if(open(p.x+x,p.y))p.x+=x;
       else if(open(p.x,p.y+y))p.y+=y;
@@ -232,7 +265,9 @@ const ThingsPlay = (() => {
     function press(id,key){
       if(state!=='running'||!key||held.get(id)===key)return;
       held.set(id,key);
-      if(pad.includes(key))pendingSteps.set(id,key);else action(key);
+      if(pad.includes(key))pendingSteps.set(id,key);
+      else if(['Door','Take','Heal'].includes(key))action(key);
+      else pendingWeapons.push(key);
     }
     const ring=game.querySelector('.ht-pad'), knob=ring.querySelector('g');
     const headings=['→','↘','↓','↙','←','↖','↑','↗'];
@@ -317,7 +352,8 @@ const ThingsPlay = (() => {
         }
         return s.type==='Sword'&&victim.hp>=0;
       }
-      if([0,8].includes(tile(x,y)))return true;
+      // Entrance tile 8 admits the player but blocks weapons like a wall.
+      if(tile(x,y)===0)return true;
       if(s.type!=='Lightning')return false;
       // Reflect off the struck wall, reversing both axes at a corner.
       const hitX=map[index(x,Math.round(oldY))], hitY=map[index(Math.round(oldX),y)];
@@ -336,12 +372,15 @@ const ThingsPlay = (() => {
         }
       }
       if(tick>=messageUntil)status.textContent='';
+      // Store the new position before firing, as in Acorn lines 8700–8820.
       move();
+      for(const weapon of pendingWeapons)action(weapon);
+      pendingWeapons.length=0;
       if([...held.values()].includes('Heal'))action('Heal');
       for(const e of enemies){
         if(--e.wait)continue;
         e.wait=e.delay;
-        Object.assign(e,ThingsAI.move(e,e.kind,tile,!random(32),random(8)).enemy);
+        Object.assign(e,ThingsAI.move(e,e.kind,movementTile,!random(32),random(8)).enemy);
         if(distance(e,player)>20)continue;
         const shot=ThingsAI.decide(e,player,tile,random(16));
         if(shot.allowed)fire(e,{arrow:'Arrow',fireball:'Fireball',lightning:'Lightning'}[shot.weapon],player);
@@ -390,7 +429,7 @@ const ThingsPlay = (() => {
       start.disabled=false;start.textContent='Start';
     }).catch(()=>status.textContent='Could not load sprites. Reload to retry.');
     requestAnimationFrame(()=>{if(!disposed)game.scrollIntoView({block:'center'})});
-    return ()=>{disposed=true;controller.abort();cancelAnimationFrame(timer);enabled=false;audio();expand(false)};
+    return ()=>{disposed=true;controller.abort();cancelAnimationFrame(timer);enabled=false;audio();mixer?.close().catch(()=>{});expand(false)};
   }
   return {render,init};
 })();
