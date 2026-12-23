@@ -76,20 +76,16 @@ const ThingsPlay = (() => {
       </svg>
       <div class="ht-actions">${buttons(['Lightning','Fireball','Arrow','Sword','Door','Heal'])}</div>
     </div>
-    <div class="ht-speed">
-      <label for="ht-rate">Game speed</label><output for="ht-rate">100%</output>
-      <input id="ht-rate" type="range" min="25" max="200" step="5" value="100">
-      <span>25%</span><span>200%</span>
-    </div>
+    <details class="ht-help"><summary>How to play</summary>
     <p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Tap Door to open or close a nearby door. When you’re beside milk and your magic is below full, Door changes to Take. Tap Take to restore magic. Hold Heal to turn magic into health.</p>
-    <p class="micro">Move with cursor keys or Z X ' / · Enter lightning · Shift fireball · Keypad 8 6 2 4 or 5 arrows · S sword · Space door · Ctrl take · H heal · P pause</p>`;
+    <p class="micro">Move with cursor keys or Z X ' / · Enter lightning · Shift fireball · Keypad 8 6 2 4 or 5 arrows · S sword · Space door · Ctrl take · H heal · P pause</p></details>`;
   }
 
-  function init(root){
+  function init(root,{base='programs/things/',standalone=false}={}){
     const game=root.querySelector('.ht-play'), canvas=game.querySelector('canvas'), ctx=canvas.getContext('2d');
     const [start,sound,full]=game.querySelectorAll('.ht-menu button'), status=game.querySelector('[role=status]');
     const interaction=game.querySelector('[data-act="Door"]');
-    const base='programs/things/', images={}, music=new Audio(), effects=new Set();
+    const images={}, music=new Audio(), effects=new Set();
     music.loop=true; music.volume=.20;
     let enabled=true, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
     const stage=game.querySelector('.ht-stage'), screen=game.querySelector('.ht-screen');
@@ -165,17 +161,11 @@ const ThingsPlay = (() => {
       a.onended=()=>effects.delete(a);
       a.play().catch(()=>effects.delete(a));
     }
-    const rate=root.querySelector('#ht-rate'), readout=root.querySelector('.ht-speed output');
     let lastFrame, progress=0;
-    function showRate(){
-      readout.value=rate.value+'%';
-      rate.setAttribute('aria-valuetext',readout.value);
-    }
-    listen(rate,'input',showRate);
-    showRate();
-    // Keep fractional ticks so fast settings also work on 60 Hz screens.
+    // Original 100% setting, independent of the display refresh rate.
+    const ticksPerMs=240/6500;
     function frame(now){
-      progress+=Math.min(100,Math.max(0,now-lastFrame))*rate.valueAsNumber*2.4/6500;
+      progress+=Math.min(100,Math.max(0,now-lastFrame))*ticksPerMs;
       lastFrame=now;
       while(progress>=1&&state==='running'){
         progress--;
@@ -196,6 +186,10 @@ const ThingsPlay = (() => {
       if(state==='won'||state==='lost') fx(state==='won'?'Cheer':'MyDeath');
     }
     start.onclick=()=>{
+      if(standalone && state==='title'){
+        game.classList.remove('intro');
+        if(!game.classList.contains('expanded')) full.click();
+      }
       if(state==='running')return change('paused');
       if(state!=='paused'){
         ({map,enemies,doors}=level());
@@ -355,7 +349,6 @@ const ThingsPlay = (() => {
       b.oncontextmenu=e=>e.preventDefault();
     }
     listen(window,'keydown',e=>{
-      if(e.target===rate&&e.code.startsWith('Arrow'))return;
       if(e.code==='Escape'&&game.classList.contains('expanded'))return full.click();
       if(e.code==='KeyP'&&!e.repeat)return start.click();
       if(state!=='running'||!keys[e.code]||e.altKey||e.metaKey)return;
@@ -483,9 +476,9 @@ const ThingsPlay = (() => {
       ctx.drawImage(images.title,56,17);
       ctx.fillStyle='#c7ed93';ctx.font='12px monospace';
       ctx.fillText('THOMAS NEWCOMB  /  AUG 1996',62,190);
-      start.disabled=false;start.textContent='Start';
+      start.disabled=false;start.textContent=standalone?'Play game':'Start';
     }).catch(()=>status.textContent='Could not load sprites. Reload to retry.');
-    requestAnimationFrame(()=>{if(!disposed)game.scrollIntoView({block:'center'})});
+    requestAnimationFrame(()=>{if(!disposed&&!standalone)game.scrollIntoView({block:'center'})});
     return ()=>{disposed=true;resize.disconnect();controller.abort();cancelAnimationFrame(timer);enabled=false;audio();mixer?.close().catch(()=>{});expand(false)};
   }
   return {render,init};
