@@ -382,7 +382,7 @@ const ThingsPlay = (() => {
       if(name.startsWith('Bow')){p.d=+name[3];name='Arrow'}
       let target;
       if(name==='Lightning'||name==='Fireball'){
-        target=enemies.filter(e=>distance(e,p)<=20&&ThingsAI.sight(p,e,tile).clear)
+        target=enemies.filter(e=>ThingsAI.sight(p,e,tile).clear)
           .sort((a,b)=>distance(a,p)-distance(b,p))[0];
         if(!target)return;
       }
