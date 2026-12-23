@@ -135,10 +135,10 @@ const ThingsPlay = (() => {
 
   function render({showRate=false}={}){
     const rateControl=showRate?`<div class="ht-rate">
-      <label for="ht-fps">Game frame rate</label><output for="ht-fps">35 fps</output>
-      <input id="ht-fps" type="range" min="10" max="100" step="5" value="35" list="ht-marks">
-      <datalist id="ht-marks"><option value="35" label="playable"></option><option value="50" label="original"></option></datalist>
-      <div class="ht-scale"><span>10</span><span>35 <small>playable</small></span><span>50 <small>original</small></span><span>100</span></div>
+      <label for="ht-fps">Game frame rate</label><output for="ht-fps">30 fps</output>
+      <input id="ht-fps" type="range" min="10" max="100" step="5" value="30" list="ht-marks">
+      <datalist id="ht-marks"><option value="30" label="playable"></option><option value="50" label="original"></option></datalist>
+      <div class="ht-scale"><span>10</span><span>30 <small>playable</small></span><span>50 <small>original</small></span><span>100</span></div>
     </div>`:'';
     const actions=['Lightning','Fireball','Arrow','Sword','Door','Heal'];
     const button=(label,attr='')=>`<button ${attr} aria-label="${label}" title="${label}">${icon(label)}</button>`;
@@ -249,7 +249,7 @@ const ThingsPlay = (() => {
     }
     let lastFrame, progress=0;
     // The standalone game keeps its fixed timing. The archive can vary simulation speed.
-    let ticksPerMs=35/1000;
+    let ticksPerMs=30/1000;
     const rate=root.querySelector('#ht-fps');
     if(rate){
       const output=root.querySelector('.ht-rate output');
@@ -257,7 +257,7 @@ const ThingsPlay = (() => {
         const fps=rate.valueAsNumber;
         ticksPerMs=fps/1000;
         output.value=fps+' fps';
-        rate.setAttribute('aria-valuetext',output.value+(fps===35?' playable':fps===50?' original':''));
+        rate.setAttribute('aria-valuetext',output.value+(fps===30?' playable':fps===50?' original':''));
       }
       listen(rate,'input',updateRate);
       updateRate();

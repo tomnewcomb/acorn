@@ -70,10 +70,10 @@
 .ht-rate input{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:var(--green);cursor:pointer}
 .ht-scale{grid-column:1/-1;display:flex;justify-content:space-between;position:relative;margin:0 8px;color:var(--muted);font:12px var(--mono)}
 .ht-scale span:nth-child(2),.ht-scale span:nth-child(3){position:absolute;color:var(--ink)}
-.ht-scale span:nth-child(2){right:72.2222%;text-align:right;border-right:1px solid var(--green);padding-right:5px}
+.ht-scale span:nth-child(2){right:77.7778%;text-align:right;border-right:1px solid var(--green);padding-right:5px}
 .ht-scale span:nth-child(3){left:44.4444%;border-left:1px solid var(--green);padding-left:5px}
 .ht-scale small{font:inherit}
-@media(max-width:460px){
+@media(max-width:550px){
  .ht-scale small{display:block}
  .ht-scale{min-height:34px}
 }
