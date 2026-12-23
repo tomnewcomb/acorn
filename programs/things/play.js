@@ -358,8 +358,18 @@ const ThingsPlay = (() => {
         setIcon(interaction,name);
       }
     }
+    // Easter egg: clear only interior masonry and doors for this game.
+    // The perimeter, entrance and eastern corridor stay exactly as they were.
+    function openArena(){
+      for(let y=1;y<256;y++)for(let x=1;x<240;x++){
+        const pos=index(x,y);
+        if(map[pos]>=16&&map[pos]<=33)map[pos]=0;
+      }
+      doors.clear(); // Open doorways must no longer be closable either.
+    }
     function action(name){
       const p=player;
+      if(name==='Sword'&&p.x===253&&p.y===2&&p.d===1&&doors.size)openArena();
       if(name==='Heal'){
         if(p.magic&&p.hp<100){p.magic--;p.hp++;if(tick%6===0)fx('Heal')}
         return;
