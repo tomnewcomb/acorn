@@ -133,7 +133,13 @@ const ThingsPlay = (() => {
     button.innerHTML=icon(label);
   }
 
-  function render(){
+  function render({showRate=false}={}){
+    const rateControl=showRate?`<div class="ht-rate">
+      <label for="ht-fps">Game frame rate</label><output for="ht-fps">40 fps</output>
+      <input id="ht-fps" type="range" min="10" max="100" step="5" value="40" list="ht-marks">
+      <datalist id="ht-marks"><option value="40" label="playable"></option><option value="50" label="original"></option></datalist>
+      <div class="ht-scale"><span>10</span><span>40 <small>playable</small></span><span>50 <small>original</small></span><span>100</span></div>
+    </div>`:'';
     const actions=['Lightning','Fireball','Arrow','Sword','Door','Heal'];
     const button=(label,attr='')=>`<button ${attr} aria-label="${label}" title="${label}">${icon(label)}</button>`;
     return `<div class="ht-play">
@@ -151,6 +157,7 @@ const ThingsPlay = (() => {
       </svg>
       <div class="ht-actions">${actions.map(name=>button(name,'data-act="'+name+'"')).join('')}</div>
     </div>
+    ${rateControl}
     <details class="ht-help"><summary>How to play</summary>
     <div class="ht-key">${[...actions,'Take','Play again'].map(name=>`<span>${icon(name)}${name}</span>`).join('')}</div>
     <p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Tap Door to open or close a nearby door. When you’re beside milk and your magic is below full, Door changes to Take. Tap Take to restore magic. Hold Heal to turn magic into health.</p>
@@ -241,8 +248,20 @@ const ThingsPlay = (() => {
       a.play().catch(()=>effects.delete(a));
     }
     let lastFrame, progress=0;
-    // Original 100% setting, independent of the display refresh rate.
-    const ticksPerMs=240/6500;
+    // The standalone game keeps its fixed timing. The archive can vary simulation speed.
+    let ticksPerMs=40/1000;
+    const rate=root.querySelector('#ht-fps');
+    if(rate){
+      const output=root.querySelector('.ht-rate output');
+      function updateRate(){
+        const fps=rate.valueAsNumber;
+        ticksPerMs=fps/1000;
+        output.value=fps+' fps';
+        rate.setAttribute('aria-valuetext',output.value+(fps===40?' playable':fps===50?' original':''));
+      }
+      listen(rate,'input',updateRate);
+      updateRate();
+    }
     function frame(now){
       progress+=Math.min(100,Math.max(0,now-lastFrame))*ticksPerMs;
       lastFrame=now;
@@ -438,6 +457,7 @@ const ThingsPlay = (() => {
       b.oncontextmenu=e=>e.preventDefault();
     }
     listen(window,'keydown',e=>{
+      if(e.target===rate&&e.code.startsWith('Arrow'))return;
       if(e.code==='Escape'&&game.classList.contains('expanded'))return full.click();
       if(e.code==='KeyP'&&!e.repeat)return start.click();
       if(state!=='running'||!keys[e.code]||e.altKey||e.metaKey)return;
