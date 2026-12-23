@@ -37,7 +37,9 @@ const ThingsPlay = (() => {
       door(random(30),1+random(31),1);
       door(1+random(29),random(32),256);
     }
-    door(30,31,256);
+    // The entrance has door jambs, but its player-only gap is permanent.
+    map[index(240,249)]=28;
+    map[index(240,255)]=26;
     for(let y=250;y<=254;y++) map[index(240,y)]=8;
     const corners=[0,29,26,20,27,16,21,25,28,19,17,24,18,23,22,30];
     for(let y=0;y<=256;y+=8) for(let x=0;x<=240;x+=8){
@@ -160,7 +162,7 @@ const ThingsPlay = (() => {
     ${rateControl}
     <details class="ht-help"><summary>How to play</summary>
     <div class="ht-key">${[...actions,'Take','Play again'].map(name=>`<span>${icon(name)}${name}</span>`).join('')}</div>
-    <p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Tap Door to open or close a nearby door. When you’re beside milk and your magic is below full, Door changes to Take. Tap Take to restore magic. Hold Heal to turn magic into health.</p>
+    <p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Tap Door to open or close a nearby door. Door changes to Take when a nearby bottle’s full value will fit. Tap Take to restore magic. Hold Heal to turn magic into health.</p>
     <p class="micro">Move with cursor keys or Z X ' / · Enter lightning · Shift fireball · Keypad 8 6 2 4 or 5 arrows · S sword · Space door · Ctrl take · H heal · P pause</p></details>`;
   }
 
@@ -339,17 +341,18 @@ const ThingsPlay = (() => {
       actor[key]-=cost;
       const [dx,dy]=dirs[actor.d%4], n=target?distance(actor,target):1;
       shots.push({x:actor.x,y:actor.y,dx:target?(target.x-actor.x)/n:dx,dy:target?(target.y-actor.y)/n:dy,
-        target,life:type==='Fireball'?128:255,type,sprite:{Lightning:136,Fireball:132,Arrow:128+(target?target.y<actor.y?0:target.y>actor.y?2:target.x>actor.x?1:3:actor.d),Sword:140+actor.d}[type]});
+        target,life:type==='Fireball'?128:type==='Sword'?5:255,type,sprite:{Lightning:136,Fireball:132,Arrow:128+(target?target.y<actor.y?0:target.y>actor.y?2:target.x>actor.x?1:3:actor.d),Sword:140+actor.d}[type]});
       if(distance(actor,player)<21)fx({Lightning:'Lightnin',Fireball:'FireBall',Arrow:'Arrow',Sword:'Sword'}[type]);
     }
-    function nearbyMilk(){
+    const milkValue=pos=>8*(map[pos]-39);
+    function nearbyMilk(mustFit=true){
       for(let y=player.y-1;y<=player.y+1;y++)for(let x=player.x-1;x<=player.x+1;x++){
         const pos=index(x,y);
-        if(map[pos]>=40&&map[pos]<=45)return pos;
+        if(map[pos]>=40&&map[pos]<=45&&(!mustFit||player.magic+milkValue(pos)<=100))return pos;
       }
     }
     function updateInteraction(){
-      const name=player.magic<100&&nearbyMilk()!==undefined?'Take':'Door';
+      const name=nearbyMilk()!==undefined?'Take':'Door';
       if(interaction.dataset.act!==name){
         interaction.dataset.act=name;
         setIcon(interaction,name);
@@ -363,9 +366,8 @@ const ThingsPlay = (() => {
       }
       if(name==='Take'){
         const pos=nearbyMilk();
-        if(pos===undefined)return hint('Move beside milk');
-        if(p.magic>=100)return hint('Magic full');
-        p.magic=Math.min(100,p.magic+8*(map[pos]-39));
+        if(pos===undefined)return hint(nearbyMilk(false)===undefined?'Move beside milk':'Not enough room for milk');
+        p.magic+=milkValue(pos);
         map[pos]=0;fx('PickUp');return;
       }
       if(name==='Door'){
@@ -465,13 +467,14 @@ const ThingsPlay = (() => {
     });
     listen(window,'keyup',e=>held.delete(e.code));
     function advance(s){
-      if(s.type==='Sword'&&s.used)return false;
       // Acorn lines 6190–6240 and 10200–10210: start at 1, reload with 2.
       if(s.type==='Fireball'){
         if(s.wait===1){s.wait=0;return true}
         s.wait=1;
       }
       if(--s.life===0)return false;
+      // Acorn 5420–5530: strike once, hold the tile through visit four.
+      if(s.type==='Sword'&&s.used)return true;
       if(s.type==='Fireball'){
         const n=distance(s,s.target);
         if(n>=1&&s.target.hp>=0){
@@ -527,7 +530,6 @@ const ThingsPlay = (() => {
         if(--e.wait)continue;
         e.wait=e.delay;
         Object.assign(e,ThingsAI.move(e,e.kind,movementTile,!random(32),random(8)).enemy);
-        if(distance(e,player)>20)continue;
         const shot=ThingsAI.decide(e,player,tile,random(16));
         if(shot.allowed)fire(e,{arrow:'Arrow',fireball:'Fireball',lightning:'Lightning'}[shot.weapon],player);
       }
