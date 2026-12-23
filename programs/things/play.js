@@ -59,10 +59,85 @@ const ThingsPlay = (() => {
     return {map,doors,enemies};
   }
 
+  // Each row is one scanline of a monochrome sprite.
+  const icons={
+    Lightning:[
+      '......####','.....####','....####','...####','..####','..#########',
+      '.#########','.....####','....####','....###','...###','...##','..#'
+    ],
+    Fireball:[
+      '.......#','......##','.....###','....####..#','..#.#####.#','.##########',
+      '.#####.#####','#####..#####','####...#.###','###......###','.##......##','..##....##','....####'
+    ],
+    Arrow:[
+      '.......######','........#####','.........####','........#####','.......###.##','......###...#',
+      '.....###','.#..###','.#####','.####','.#####','##','#'
+    ],
+    Sword:[
+      '..........###','.........####','........##.##','.......##.##','......##.##','.....##.##',
+      '..#.##.##','..#####','...###','..#####','.##...#','###','##'
+    ],
+    Door:[
+      '..##########','..######...#','..########.#','..########.#','..########.#','..########.#',
+      '..#####..#.#','..#####..#.#','..########.#','..########.#','..########.#','..######...#','.############'
+    ],
+    Take:[
+      '....######','....######','.....#..#','.....#..#','....#....#','...#......#',
+      '...########','...########','...########','...########','...########','...########','....######'
+    ],
+    Heal:[
+      '....####','....####','....####','....####','############','############',
+      '############','############','....####','....####','....####','....####'
+    ],
+    Play:['..##','..####','..######','..########','..##########','..##########','..########','..######','..####','..##'],
+    Pause:Array(10).fill('..###..###'),
+    'Play again':[
+      '.....#####','#..########','#.###....###','####......##','#####.....##','######....##',
+      '..........##','..........##','..##.....###','...########','....######'
+    ],
+    'Music on':[
+      '....########','....########','....##....##','....##....##','....##....##','....##....##',
+      '....##....##','....##..####','....##.#####','..####.#####','.#####..###','.#####','..###'
+    ],
+    'Music off':[
+      '....########','....########','....##','....##','....##..#...#','....##..##.##',
+      '....##...###','....##..##.##','....##..#...#','..####','.#####','.#####','..###'
+    ],
+    'Sound effects on':[
+      '......#...#','.....##....#','....###..#..#','#######...#.#','#######...#.#',
+      '#######...#.#','#######...#.#','....###..#..#','.....##....#','......#...#'
+    ],
+    'Sound effects off':[
+      '......#','.....##','....###.#...#','#######.##.##','#######..###.',
+      '#######..###.','#######.##.##','....###.#...#','.....##','......#'
+    ],
+    Fullscreen:['#####..#####','#####..#####','##........##','##........##','##........##','','','##........##','##........##','##........##','#####..#####','#####..#####'],
+    Exit:['...##..##','...##..##','...##..##','#####..#####','#####..#####','','','#####..#####','#####..#####','...##..##','...##..##','...##..##'],
+    'Loading…':['##..##..##','##..##..##']
+  };
+  function icon(label){
+    const rows=icons[label]||icons.Play;
+    const x=Math.floor((14-Math.max(...rows.map(row=>row.length)))/2),y=Math.floor((14-rows.length)/2);
+    let path='';
+    rows.forEach((row,i)=>{
+      for(const run of row.matchAll(/#+/g)){
+        const width=run[0].length;
+        path+='M'+(x+run.index)+' '+(y+i)+'h'+width+'v1h-'+width+'z';
+      }
+    });
+    return `<svg class="ht-icon" data-icon="${label}" aria-hidden="true" viewBox="0 0 14 14" shape-rendering="crispEdges"><path fill="currentColor" d="${path}"/></svg>`;
+  }
+  function setIcon(button,label){
+    button.title=label;
+    button.setAttribute('aria-label',label);
+    button.innerHTML=icon(label);
+  }
+
   function render(){
-    const buttons = labels => labels.map(label=>'<button data-act="'+label+'">'+label+'</button>').join('');
+    const actions=['Lightning','Fireball','Arrow','Sword','Door','Heal'];
+    const button=(label,attr='')=>`<button ${attr} aria-label="${label}" title="${label}">${icon(label)}</button>`;
     return `<div class="ht-play">
-      <div class="ht-menu"><button disabled>Loading…</button><button>Sound on</button><button>Fullscreen</button></div>
+      <div class="ht-menu">${button('Loading…','disabled')}${button('Music on')}${button('Sound effects on')}${button('Fullscreen')}</div>
       <div class="ht-stage"><div class="ht-screen"><canvas width="320" height="208" aria-label="Halls of the Things maze"></canvas><div role="status"></div></div></div>
       <div class="ht-stats">
         ${['Health','Magic','Arrows'].map(name=>`<div>${name}<b>100</b><span><span></span></span></div>`).join('')}
@@ -74,20 +149,21 @@ const ThingsPlay = (() => {
         ${Array.from({length:8},(_,i)=>`<path transform="rotate(${45*i})" d="M-7 -60 L0 -67 L7 -60" stroke="${i%2?'#738570':'#c0d2b8'}" stroke-width="3" fill="none"/>`).join('')}
         <g><circle r="24" fill="#344535" stroke="#a7cd72" stroke-width="2"/><circle r="7" fill="#a7cd72"/></g>
       </svg>
-      <div class="ht-actions">${buttons(['Lightning','Fireball','Arrow','Sword','Door','Heal'])}</div>
+      <div class="ht-actions">${actions.map(name=>button(name,'data-act="'+name+'"')).join('')}</div>
     </div>
     <details class="ht-help"><summary>How to play</summary>
+    <div class="ht-key">${[...actions,'Take','Play again'].map(name=>`<span>${icon(name)}${name}</span>`).join('')}</div>
     <p>Drag the ring to walk. Your thumb can slide beyond it. Centre or lift to stop. Head down and left through the gap. Clear all 50 nasties. The compass points to the nearest one. Spells aim at the nearest visible enemy. Face a target to shoot an arrow or swing your sword. Tap Door to open or close a nearby door. When you’re beside milk and your magic is below full, Door changes to Take. Tap Take to restore magic. Hold Heal to turn magic into health.</p>
     <p class="micro">Move with cursor keys or Z X ' / · Enter lightning · Shift fireball · Keypad 8 6 2 4 or 5 arrows · S sword · Space door · Ctrl take · H heal · P pause</p></details>`;
   }
 
   function init(root,{base='programs/things/',standalone=false}={}){
     const game=root.querySelector('.ht-play'), canvas=game.querySelector('canvas'), ctx=canvas.getContext('2d');
-    const [start,sound,full]=game.querySelectorAll('.ht-menu button'), status=game.querySelector('[role=status]');
+    const [start,musicButton,effectsButton,full]=game.querySelectorAll('.ht-menu button'), status=game.querySelector('[role=status]');
     const interaction=game.querySelector('[data-act="Door"]');
     const images={}, music=new Audio(), effects=new Set();
     music.loop=true; music.volume=.20;
-    let enabled=true, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
+    let musicOn=true, effectsOn=true, state='title', disposed=false, timer, player, enemies, map, doors, shots, tick, messageUntil;
     const stage=game.querySelector('.ht-stage'), screen=game.querySelector('.ht-screen');
     const stats=game.querySelector('.ht-stats'), values=stats.querySelectorAll('b'), bars=stats.querySelectorAll('span > span');
     let rows=22, sideStats=false;
@@ -134,19 +210,22 @@ const ThingsPlay = (() => {
     if(mixer){
       for(const id of ['Arrow','Sword','Lightnin','FireBall','Hit','Door','Heal','PickUp','NastyDea','Cheer','MyDeath'])preload(id);
     }
-    function audio(){
-      if(enabled&&state==='running'){
-        if(mixer&&mixer.state!=='running')mixer.resume().catch(()=>{});
+    function syncMusic(){
+      if(musicOn && state==='running' && !disposed){
         if(!music.src) music.src=base+'audio/amber.mp3';
         music.play().catch(()=>{});
+      } else music.pause();
+    }
+    function syncEffects(){
+      if(effectsOn && state==='running' && !disposed){
+        if(mixer && mixer.state!=='running')mixer.resume().catch(()=>{});
       } else {
-        music.pause();
         for(const a of effects) a.stop ? a.stop() : a.pause();
         effects.clear();
       }
     }
     function fx(id){
-      if(!enabled)return;
+      if(!effectsOn)return;
       if(buffers.has(id)&&mixer.state==='running'){
         const voice=mixer.createBufferSource();
         voice.buffer=buffers.get(id);
@@ -176,8 +255,9 @@ const ThingsPlay = (() => {
     function change(next){
       state=next; held.clear(); pendingSteps.clear(); pendingWeapons.length=0; resetStick(); cancelAnimationFrame(timer);
       status.textContent={running:'',paused:'Paused',won:'All 50 nasties defeated!',lost:'Game over'}[state];
-      start.textContent=state==='running'?'Pause':state==='paused'?'Resume':'Play again';
-      audio();
+      setIcon(start,state==='running'?'Pause':state==='paused'?'Resume':'Play again');
+      syncMusic();
+      syncEffects();
       if(state==='running'){
         progress=0;
         lastFrame=performance.now();
@@ -199,11 +279,20 @@ const ThingsPlay = (() => {
       stats.classList.add('active');
       change('running'); fitMaze();
     };
-    sound.onclick=()=>{enabled=!enabled;sound.textContent=enabled?'Sound on':'Sound off';audio()};
+    musicButton.onclick=()=>{
+      musicOn=!musicOn;
+      setIcon(musicButton,musicOn?'Music on':'Music off');
+      syncMusic();
+    };
+    effectsButton.onclick=()=>{
+      effectsOn=!effectsOn;
+      setIcon(effectsButton,effectsOn?'Sound effects on':'Sound effects off');
+      syncEffects();
+    };
     function expand(on){
       game.classList.toggle('expanded',on);
       document.body.classList.toggle('ht-lock',on);
-      full.textContent=on?'Exit':'Fullscreen';
+      setIcon(full,on?'Exit':'Fullscreen');
       if(!disposed)fitMaze();
     }
     full.onclick=async()=>{
@@ -244,7 +333,7 @@ const ThingsPlay = (() => {
       const name=player.magic<100&&nearbyMilk()!==undefined?'Take':'Door';
       if(interaction.dataset.act!==name){
         interaction.dataset.act=name;
-        interaction.textContent=name;
+        setIcon(interaction,name);
       }
     }
     function action(name){
@@ -478,10 +567,10 @@ const ThingsPlay = (() => {
       ctx.drawImage(images.title,56,17);
       ctx.fillStyle='#c7ed93';ctx.font='12px monospace';
       ctx.fillText('THOMAS NEWCOMB  /  AUG 1996',62,190);
-      start.disabled=false;start.textContent=standalone?'Play game':'Start';
+      start.disabled=false;setIcon(start,standalone?'Play game':'Start');
     }).catch(()=>status.textContent='Could not load sprites. Reload to retry.');
     requestAnimationFrame(()=>{if(!disposed&&!standalone)game.scrollIntoView({block:'center'})});
-    return ()=>{disposed=true;resize.disconnect();controller.abort();cancelAnimationFrame(timer);enabled=false;audio();mixer?.close().catch(()=>{});expand(false)};
+    return ()=>{disposed=true;resize.disconnect();controller.abort();cancelAnimationFrame(timer);syncMusic();syncEffects();mixer?.close().catch(()=>{});expand(false)};
   }
   return {render,init};
 })();
