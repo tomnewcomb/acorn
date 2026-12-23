@@ -385,6 +385,8 @@ const ThingsPlay = (() => {
           enemies.splice(enemies.indexOf(victim),1);
           if(distance(victim,player)<21)fx('NastyDea');
         }
+        // Acorn lines 6960–7080: lightning keeps travelling after an actor hit.
+        if(s.type==='Lightning')return true;
         return s.type==='Sword'&&victim.hp>=0;
       }
       // Entrance tile 8 admits the player but blocks weapons like a wall.
